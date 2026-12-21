@@ -308,3 +308,22 @@ test('Arena slam lands once, with no shock wave during takeoff',()=>{
   assert.equal(s.pendingSlam,null);
   assert.equal(s.vfx.filter(v=>v.type==='slam').length,1);
 });
+
+test('Trail sword hits once on contact and alternates into a return cut',()=>{
+  const s=createGameState(),j=s.journey,g=patrols(j)[0];
+  const stats={baseDamage:10,increasedPhys:0,attackSpeed:1};
+  Object.assign(g,{x:j.x+7,y:j.y,flash:1});
+  assert.ok(trailCast(s,'cleave',stats));
+  assert.equal(j.backhand,false);
+  const step=()=>{j.time+=1/60;stepPatrols(s,1/60,stats);};
+  for(let i=0;i<13;i++)step();
+  assert.equal(g.hp,50);
+  step();
+  assert.equal(g.hp,28);
+  assert.ok(g.flash>0);
+  for(let i=0;i<8;i++)step();
+  assert.equal(g.hp,28);
+  for(let i=0;i<20;i++)step();
+  assert.ok(trailCast(s,'cleave',stats));
+  assert.equal(j.backhand,true);
+});

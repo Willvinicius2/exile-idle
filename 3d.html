@@ -23,6 +23,16 @@ aside{right:14px;bottom:16px}
 #loading{position:absolute;inset:0;background:radial-gradient(#193744,#050b11);text-align:center;padding:32vh 15px 0;z-index:3}
 #loading a{display:inline-block;margin-top:20px}
 @media(max-width:900px){aside{top:25%;bottom:auto;flex-direction:column;align-items:end}button,a{padding:8px;font-size:12px}#buttons button{min-width:0}h1{font-size:17px}header{padding:10px}#gold{font-size:12px}footer{font-size:12px}}
+#buttons button{background:linear-gradient(135deg,var(--tone,#1b3842),#0e1522 85%);color:#fff5df;border:1px solid var(--rim,#4c9192);box-shadow:0 5px 15px #02070b99;transition:transform .12s,filter .12s}
+#buttons #cleave{--tone:#a34420;--rim:#ffbf71}
+#buttons #spark{--tone:#2462ba;--rim:#66dcff}
+#buttons #rolling_slam{--tone:#73267a;--rim:#f998ff}
+#buttons button:active{transform:scale(.96)}
+#buttons button:hover{filter:brightness(1.32)}
+#buttons button:disabled{filter:saturate(.55);opacity:.84}
+.hit{position:fixed;pointer-events:none;text-shadow:0 2px 3px #020817,0 0 10px currentColor;font:bold clamp(15px,2.4vh,26px) system-ui;animation:rise .58s ease-out forwards}
+@keyframes rise{0%{opacity:.6;transform:translate(-50%,10px) scale(.65)}23%{opacity:1;transform:translate(-50%,-7px) scale(1.18)}100%{opacity:0;transform:translate(-50%,-45px)}}
+@media(prefers-reduced-motion:reduce){.hit{animation:none}}
 </style></head>
 <body><main>
 <canvas id="world" aria-label="Explore com WASD ou toque nas trilhas"></canvas>

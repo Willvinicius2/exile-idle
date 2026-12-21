@@ -102,6 +102,13 @@ export function stepPatrols(s,dt,stats){
   j.cooldown=Math.max(0,(j.cooldown||0)-dt);
   for(const key in j.timers)j.timers[key]=Math.max(0,j.timers[key]-dt);
   j.effects=(j.effects||[]).filter(v=>(v.life-=dt)>0);
+  if(j.cut && j.swing<=j.duration*.52){
+    const {damage,event}=j.cut;
+    j.cut=null;
+    j.effects.push(event);
+    const inRange=patrols(j).filter(g=>g.hp>0&&Math.hypot(g.x-j.x,g.y-j.y)<=event.radius);
+    for(const g of inRange.slice(0,6))hit(s,g,damage);
+  }
   if(j.landing && j.swing<=.26){
     const {event,damage}=j.landing;
     j.landing=null;
@@ -113,9 +120,9 @@ export function stepPatrols(s,dt,stats){
   let engaged=false;
   for(const g of patrols(j)){
     g.cooldown=Math.max(0,g.cooldown-dt);
+    g.flash=Math.max(0,g.flash-dt);
     if(g.cooldown>0)continue;
     if(g.hp<=0)g.hp=50;
-    g.flash=Math.max(0,g.flash-dt);
     const [x,y]=map.points[g.a],[u,v]=map.points[g.b];
     const t=0.5+0.36*Math.sin(j.time*.95+g.a);
     if(!g.flash){
@@ -133,12 +140,13 @@ export function stepPatrols(s,dt,stats){
 }
 
 export const trailSkills={
-  cleave:{key:'Q',name:'Fender',radius:36,cd:.65,duration:.36,mult:2.2},
+  cleave:{key:'Q',name:'Fender',radius:36,cd:.65,duration:.48,mult:2.2},
   spark:{key:'E',name:'Centelha',radius:112,cd:2.3,duration:.42,mult:2.8},
   rolling_slam:{key:'R',name:'Impacto',radius:52,cd:4,duration:.52,mult:4}
 };
 function hit(s,g,damage){
-  g.hp-=damage;g.flash=.14;
+  g.lastDamage=Math.min(g.hp,damage);
+  g.hp-=damage;g.flash=.18;
   if(g.hp<=0){
     g.cooldown=45;s.hero.gold+=8;s.hero.kills++;
     hint(s.journey,'Patrulha derrotada · +8 de ouro');
@@ -152,14 +160,27 @@ export function trailCast(s,id,stats,auto=false){
     .sort((a,b)=>distance(a)-distance(b));
   const first=targets[0];
   if(first)j.facing=first.x>=j.x?1:-1;
+  j.cut=null;
+  if(id==='cleave'){
+    j.backhand=!j.backhand && j.time-(j.lastCut??-10)<1.15;
+    j.lastCut=j.time;
+  }
   j.autoSwing=auto;
-  j.action=id;j.duration=def.duration;j.swing=def.duration;
-  j.cooldown=auto ? .52/stats.attackSpeed:def.duration;
+  j.action=id;
+  j.duration=auto?Math.min(def.duration,Math.max(.27,.54/stats.attackSpeed)):def.duration;
+  j.swing=j.duration;
+  j.cooldown=auto ? Math.max(j.duration,.62/stats.attackSpeed):def.duration;
   j.timers??={};
   if(!auto)j.timers[id]=def.cd;
   const event={x:j.x,y:j.y,radius:def.radius,life:def.duration,maxLife:def.duration,
     type:id==='rolling_slam'?'slam':id,angle:first?Math.atan2(first.y-j.y,first.x-j.x):j.facing<0?Math.PI:0};
   j.effects??=[];
+  j.attackAngle=event.angle;
+  if(id==='cleave'){
+    event.life=event.maxLife=.21;
+    j.cut={event,damage:Math.max(1,stats.baseDamage*(1+stats.increasedPhys/100)*(auto?1:def.mult))};
+    return true;
+  }
   if(id==='rolling_slam'){
     j.landing={event,damage:Math.max(1,stats.baseDamage*(1+stats.increasedPhys/100)*def.mult)};
     return true;

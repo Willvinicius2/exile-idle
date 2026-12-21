@@ -1,4 +1,5 @@
 mod gait;
+mod strike;
 use bevy::{asset::AssetMetaCheck, prelude::*, render::camera::ScalingMode};
 use std::f32::consts::{PI, TAU};
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -91,11 +92,30 @@ fn setup(
     ));
     cmd.spawn((
         DirectionalLight {
-            illuminance: 9000.,
+            illuminance: 10500.,
+            color: Color::srgb(1., 0.88, 0.71),
             shadows_enabled: false,
             ..default()
         },
         Transform::from_xyz(4., 9., 5.).looking_at(Vec3::ZERO, Vec3::Y),
+    ));
+    cmd.spawn((
+        DirectionalLight {
+            illuminance: 5700.,
+            color: Color::srgb(0.26, 0.68, 1.),
+            shadows_enabled: false,
+            ..default()
+        },
+        Transform::from_xyz(-4., 2., -5.).looking_at(Vec3::ZERO, Vec3::Y),
+    ));
+    cmd.spawn((
+        PointLight {
+            range: 5.,
+            intensity: 0.,
+            shadows_enabled: false,
+            ..default()
+        },
+        Transform::default(),
     ));
     for vault in [false, true] {
         let tex = if vault {
@@ -108,6 +128,7 @@ fn setup(
             Mesh3d(mesh.add(Plane3d::default().mesh().size(60., 40.))),
             MeshMaterial3d(mats.add(StandardMaterial {
                 base_color_texture: Some(server.load(tex)),
+                unlit: true,
                 perceptual_roughness: 1.,
                 reflectance: 0.05,
                 ..default()
@@ -181,7 +202,7 @@ fn bind(
                 commands
                     .entity(e)
                     .insert(MeshMaterial3d(materials.add(StandardMaterial {
-                        base_color: Color::srgb(0.34, 0.08, 0.12),
+                        base_color: Color::srgb(0.40, 0.09, 0.42),
                         metallic: 0.42,
                         ..default()
                     })));
@@ -269,6 +290,14 @@ fn place(
             t.translation.y = (f[3] * TAU).sin().max(0.) * 0.84;
         }
         t.rotation = Quat::from_rotation_y(m.heading);
+        if a.0 == 0 {
+            t.translation +=
+                Quat::from_rotation_y(m.heading) * Vec3::Z * strike::pose(f[2] as u8, f[3])[11];
+        } else if f[off + 2] > 0. {
+            let recoil = (PI * f[off + 2] / 0.18).sin().max(0.);
+            t.translation += (pos - point(f[6], f[7])).normalize_or_zero() * recoil * 0.38;
+            t.rotate_local_x(-0.35 * recoil);
+        }
         t.scale = Vec3::splat(if a.0 == 0 {
             1.
         } else {
@@ -301,27 +330,24 @@ fn animate(frame: Res<Frame>, cast: Res<Cast>, mut joints: Query<(&Name, &Bone, 
         let stride = phase.sin() * w;
 
         let beat = if b.0 == 0 { f[3] } else { 0. };
-        let strength = (beat * PI).sin().max(0.);
-        let slash = if f[2] == 1. { strength } else { 0. };
-        let bolt = if f[2] == 2. { strength } else { 0. };
-        let slam = if f[2] == 3. { strength } else { 0. };
+        let k = strike::pose(f[2] as u8, beat);
         let breathe = (m.time * 3.1).sin();
-        let hip = gait::hips(p, w, slam, breathe);
+        let hip = gait::hips(p, w, 0., breathe) - k[10];
         let [thigh, shin, boot] = gait::leg(phase, w, hip);
         let mut rot = Vec3::ZERO;
         t.translation = b.2;
         match n.as_str() {
             "Hips" => {
                 t.translation.y += hip;
-                rot.y = 0.13 * p.sin() * w;
+                rot.y = 0.13 * p.sin() * w + k[1];
             }
             "Spine" => {
-                rot.x = 0.18 * w + 0.024 * breathe + 0.36 * slam;
-                rot.y = -0.3 * p.sin() * w + slash * (beat - 0.41) * 4.8;
+                rot.x = 0.18 * w + 0.024 * breathe + k[3];
+                rot.y = -0.3 * p.sin() * w + k[2];
             }
             "Helm" => {
-                rot.x = -0.1 * w;
-                rot.y = 0.15 * w * p.sin();
+                rot.x = -0.1 * w - k[3] * 0.51;
+                rot.y = 0.15 * w * p.sin() - 0.52 * (k[1] + k[2]);
             }
             "ThighL" | "ThighR" => rot.x = thigh,
             "ShinL" | "ShinR" => rot.x = shin,
@@ -330,18 +356,21 @@ fn animate(frame: Res<Frame>, cast: Res<Cast>, mut joints: Query<(&Name, &Bone, 
                 rot.z = side * 0.22;
                 rot.x = 0.48 * stride - 0.12 + 0.04 * breathe;
                 if side > 0. {
-                    rot.x -= 1.4 * slash + 1.32 * bolt + 2.27 * slam;
-                    rot.z += slash * 0.95;
+                    rot.x += k[4];
+                    rot.z += k[5];
+                } else {
+                    rot.x += k[9];
+                    rot.z -= 0.25 * k[9].abs();
                 }
             }
-            "WristL" | "WristR" => rot.x = -0.48 - 0.47 * w + 0.38 * strength,
+            "WristL" | "WristR" => rot.x = -0.48 - 0.47 * w + if side > 0. { k[6] } else { 0. },
             "HandR" => {
-                rot.x = 0.67 + 0.97 * strength;
-                rot.y = slash * (beat - 0.45) * 3.1;
+                rot.x = 0.67 + k[7];
+                rot.y = k[8];
             }
             "Mantle" => {
                 rot.x = -0.15 - 0.54 * w + 0.08 * (m.time * 5.).sin();
-                rot.z = 0.08 * (m.time * 3.).sin();
+                rot.z = 0.08 * (m.time * 3.).sin() - 0.48 * k[2];
             }
             _ => continue,
         }
@@ -351,11 +380,23 @@ fn animate(frame: Res<Frame>, cast: Res<Cast>, mut joints: Query<(&Name, &Bone, 
 fn glow(
     frame: Res<Frame>,
     cast: Res<Cast>,
+    mut flash: Single<(&mut PointLight, &mut Transform), (Without<Marker>, Without<Particle>)>,
     mut rings: Query<(&Marker, &mut Transform, &mut Visibility)>,
     mut sparks: Query<(&Particle, &mut Transform, &mut Visibility), Without<Marker>>,
 ) {
     let f = &frame.0;
     let hero = cast.0[0];
+    let (light, loc) = &mut *flash;
+    let action = f[2] as u8;
+    let pulse = (1. - (f[3] - 0.49).abs() * 4.5).max(0.);
+    light.intensity = if action == 0 { 0. } else { pulse * 2200. };
+    light.color = match action {
+        2 => Color::srgb(0.23, 0.67, 1.),
+        4 => Color::srgb(0.05, 1., 0.8),
+        _ => Color::srgb(1., 0.34, 0.055),
+    };
+    loc.translation =
+        hero.position + Vec3::Y * 1.35 + Quat::from_rotation_y(hero.heading) * Vec3::Z * 1.15;
     for (m, mut t, mut v) in &mut rings {
         let k = 27 + m.0 * 2;
         if m.0 > 0 && f[k] < 0. {
@@ -377,11 +418,26 @@ fn glow(
         let p = f[3];
         let r = n / 36.;
         let a = r * TAU;
-        let offset = match f[2] as u32 {
-            1 => {
-                let angle = hero.heading - 1.7 + 3.5 * p + 1.2 * r;
-                Vec3::new(angle.sin() * 2., 1.5 - r * 0.85, angle.cos() * 2.)
+        t.rotation = Quat::IDENTITY;
+        if action == 1 || action == 4 {
+            let q = ((p - 0.30) / 0.35).clamp(0., 1.);
+            if q <= 0. || q >= 1. {
+                *v = Visibility::Hidden;
+                continue;
             }
+            *v = Visibility::Visible;
+            let sign = if action == 1 { 1. } else { -1. };
+            let sweep = (q * 1.45 - 0.45 * r).clamp(0., 1.);
+            let theta = hero.heading + sign * (1.55 - 3.1 * sweep);
+            let dir = Vec3::new(theta.sin(), 0., theta.cos());
+            t.translation =
+                hero.position + dir * 2.05 + Vec3::Y * (1.23 + sign * (0.5 - sweep) * 1.06);
+            t.rotation = Quat::from_rotation_y(theta) * Quat::from_rotation_z(0.33);
+            let fade = (q * PI).sin() * (1. - r);
+            t.scale = Vec3::new(1.4, fade * 1.28, fade * 0.62);
+            continue;
+        }
+        let offset = match f[2] as u32 {
             2 => {
                 let end = point(f[57], f[58]) - hero.position;
                 end * r

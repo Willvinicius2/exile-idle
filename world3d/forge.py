@@ -13,14 +13,14 @@ def material(name,col,metal=.1,light=0):
     shader.inputs['Emission Color'].default_value=(*col,1)
     shader.inputs['Emission Strength'].default_value=light
     return m
-steel=material('Moonsteel',(.054,.094,.158),.47)
+steel=material('Moonsteel',(.033,.092,.32),.47)
 sil=material('Silver',(.32,.45,.53),.46)
 black=material('Gambeson',(.019,.026,.046))
-gold=material('Brass',(.74,.39,.135),.48)
-red=material('Vermilion',(.023,.17,.19))
-blue=material('Ice',(.12,.86,1),.22,3)
+gold=material('Brass',(1,.48,.054),.43,.115)
+red=material('Vermilion',(.85,.014,.032),.06,.14)
+blue=material('Ice',(.028,.9,1),.22,4)
 hide=material('Hide',(.105,.048,.032))
-cloth=material('Twilight',(.015,.053,.075))
+cloth=material('Twilight',(.023,.046,.18))
 bones={};parts=[]
 def joint(name,pt,parent=None):
     global active
@@ -97,7 +97,7 @@ for row,(z,w,d,cy,opening) in enumerate([(1.54,.199,.177,.01,.55),(1.627,.175,.1
         if row*k:
             q=row*25+k;fs.append((q-25-1,q-25,q,q-1))
         if k in (0,24) and row<4:seams.append(v)
-mesh(vs,fs,cloth)
+mesh(vs,fs,red)
 for side in (0,1):
     edge=seams[side::2]
     for a,bp in zip(edge,edge[1:]):rod(a,bp,.006,gold)
@@ -148,7 +148,7 @@ for s,tag in [(-1,'L'),(1,'R')]:
         for sign in (-1,1):
             rod((x+sign*.13,-.136,.906),(x+sign*.226,-.218,.906),.032,gold,.006)
         mesh([(x-.069,-.17,.906),(x+.069,-.17,.906),(x,-.17,.945),(x,-.17,.867),(x-.04,-1.05,.906),(x+.04,-1.05,.906),(x,-1.215,.906)],[(0,4,2),(4,6,2),(2,6,5),(2,5,1),(3,4,0),(3,6,4),(5,6,3),(1,5,3)],sil,False)
-        rod((x,-.17,.947),(x,-1.184,.91),.017,blue,.003)
+        rod((x,-.17,.947),(x,-1.184,.91),.027,blue,.005)
     else:
         for k in range(3):
             rod((x-.081,-.034,1.00+.036*k),(x-.095,.088,1.075+.063*k),.025,steel,.001)
@@ -164,6 +164,9 @@ for i in range(13):
         if i*k:
             q=i*13+k;fs.append((q-14,q-13,q,q-1))
 cloak=mesh(vs,fs,red)
+for a,d in [(30,69),(69,108),(108,65),(65,30),(30,108),(65,69)]:
+    rod(Vector(vs[a])+Vector((0,.022,0)),Vector(vs[d])+Vector((0,.022,0)),.008,gold)
+oval(Vector(vs[67])+Vector((0,.034,0)),(.024,.016,.041),blue)
 for i in range(12):
     for k in (0,12):rod(vs[i*13+k],vs[(i+1)*13+k],.005,gold)
 b.ops.object.select_all(action="DESELECT");cloak.select_set(True)

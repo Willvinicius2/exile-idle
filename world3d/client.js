@@ -126,13 +126,24 @@ window.exileStep=(dt,ready,x,z)=>{
   if(paintDelay<=0){paint(j,map);paintDelay=1/12;}
   const f=new Float32Array(59).fill(-1);
   const effect=j.effects?.at(-1);
-  if(j.swing&&effect){
-    heading=effect.type==='spark'?Math.atan2(effect.endX-j.x,effect.endY-j.y):Math.PI/2-effect.angle;
+  if(j.swing){
+    heading=Math.PI/2-j.attackAngle;
   }
-  f.set([dt,Number(j.region==='vault'),j.swing?{cleave:1,spark:2,rolling_slam:3}[j.action]:0,
+  f.set([dt,Number(j.region==='vault'),j.swing?{cleave:j.backhand?4:1,spark:2,rolling_slam:3}[j.action]:0,
     j.swing?1-j.swing/j.duration:0,heading,innerWidth/innerHeight,j.x,j.y,1]);
   patrols(j).forEach((g,i)=>{
-    if(Number.isFinite(g.x)&&!g.cooldown)f.set([g.x,g.y,g.flash],9+i*3);
+    if(g.lastDamage&&document.createElement){
+      const label=document.createElement('span');
+      label.className='hit';
+      label.textContent=Math.round(g.lastDamage);
+      label.style.left=(innerWidth/2+(g.x-cx)*innerHeight/120)+'px';
+      label.style.top=(innerHeight*.38+(g.y-cz)*innerHeight/150)+'px';
+      label.style.color=j.action==='spark'?'#95edff':j.backhand&&j.action==='cleave'?'#78ffde':'#ffcf75';
+      document.body.appendChild(label);
+      setTimeout(()=>label.remove(),600);
+      g.lastDamage=0;
+    }
+    if(Number.isFinite(g.x)&&(!g.cooldown||g.flash>0))f.set([g.x,g.y,g.flash],9+i*3);
   });
   let index=29;
   for(const [i,site] of Object.entries(map.sites)){
