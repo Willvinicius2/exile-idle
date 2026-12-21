@@ -44,6 +44,8 @@ fn main() {
             DefaultPlugins
                 .set(WindowPlugin {
                     primary_window: Some(Window {
+                        resolution: bevy::window::WindowResolution::default()
+                            .with_scale_factor_override(1.),
                         canvas: Some("#world".into()),
                         fit_canvas_to_parent: true,
                         prevent_default_event_handling: false,
@@ -78,6 +80,7 @@ fn setup(
 ) {
     cmd.spawn((
         Camera3d::default(),
+        Msaa::Off,
         Projection::from(OrthographicProjection {
             scaling_mode: ScalingMode::FixedVertical {
                 viewport_height: HEIGHT,
@@ -89,7 +92,7 @@ fn setup(
     cmd.spawn((
         DirectionalLight {
             illuminance: 9000.,
-            shadows_enabled: true,
+            shadows_enabled: false,
             ..default()
         },
         Transform::from_xyz(4., 9., 5.).looking_at(Vec3::ZERO, Vec3::Y),
@@ -119,8 +122,13 @@ fn setup(
             Visibility::Hidden,
         ));
     }
-    let gem = mesh.add(Sphere::new(0.08).mesh().ico(1).unwrap());
-    let ring = mesh.add(Torus::new(0.53, 0.57));
+    let gem = mesh.add(Sphere::new(0.08).mesh().ico(0).unwrap());
+    let ring = mesh.add(
+        Torus::new(0.52, 0.56)
+            .mesh()
+            .major_resolution(32)
+            .minor_resolution(5),
+    );
     let light = |color: Color| StandardMaterial {
         unlit: true,
         base_color: color,
@@ -136,7 +144,7 @@ fn setup(
             Visibility::Hidden,
         ));
     }
-    for i in 0..90 {
+    for i in 0..36 {
         cmd.spawn((
             Particle(i),
             Mesh3d(gem.clone()),
@@ -210,13 +218,18 @@ fn place(
     for (a, mut t, mut vis) in &mut actors {
         let m = &mut cast.0[a.0];
         let off = 6 + a.0 * 3;
-        let pos = point(f[off], f[off + 1]);
-        if f[off + 2] < 0. {
+        let mut pos = point(f[off], f[off + 1]);
+        let beyond_view = (pos.x - follow.0.x).abs() > HEIGHT * 0.5 * f[5] + 2.
+            || (pos.z - follow.0.z).abs() > 8.5;
+        if f[off + 2] < 0. || (a.0 != 0 && beyond_view) {
             *vis = Visibility::Hidden;
             m.ready = false;
             continue;
         }
         *vis = Visibility::Visible;
+        if m.ready && pos.distance_squared(m.position) < 4. {
+            pos = m.position.lerp(pos, 1. - (-dt * 32.).exp());
+        }
         let delta = pos - m.position;
         let dist = delta.length();
         let teleport = !m.ready || dist > 2.;
@@ -241,7 +254,13 @@ fn place(
         if !teleport {
             m.stride = (m.stride + dist * TAU / gait::CYCLE) % TAU;
         }
-        let moving = if dist > 0.001 && !teleport { 1. } else { 0. };
+        let moving = if teleport {
+            0.
+        } else if dt > 0. {
+            (dist / (dt * 3.5)).min(1.)
+        } else {
+            m.weight
+        };
         m.weight += (moving - m.weight) * (1. - (-dt * 15.).exp());
         m.time += dt;
         m.position = pos;
@@ -272,6 +291,9 @@ fn animate(frame: Res<Frame>, cast: Res<Cast>, mut joints: Query<(&Name, &Bone, 
     let f = &frame.0;
     for (n, b, mut t) in &mut joints {
         let m = cast.0[b.0];
+        if !m.ready {
+            continue;
+        }
         let p = m.stride;
         let w = m.weight;
         let side = if n.ends_with('L') { -1. } else { 1. };
@@ -294,7 +316,7 @@ fn animate(frame: Res<Frame>, cast: Res<Cast>, mut joints: Query<(&Name, &Bone, 
                 rot.y = 0.13 * p.sin() * w;
             }
             "Spine" => {
-                rot.x = 0.2 * w + 0.04 * breathe + 0.36 * slam;
+                rot.x = 0.18 * w + 0.024 * breathe + 0.36 * slam;
                 rot.y = -0.3 * p.sin() * w + slash * (beat - 0.41) * 4.8;
             }
             "Helm" => {
@@ -306,7 +328,7 @@ fn animate(frame: Res<Frame>, cast: Res<Cast>, mut joints: Query<(&Name, &Bone, 
             "BootL" | "BootR" => rot.x = boot,
             "ArmL" | "ArmR" => {
                 rot.z = side * 0.22;
-                rot.x = 0.55 * stride - 0.1;
+                rot.x = 0.48 * stride - 0.12 + 0.04 * breathe;
                 if side > 0. {
                     rot.x -= 1.4 * slash + 1.32 * bolt + 2.27 * slam;
                     rot.z += slash * 0.95;
@@ -353,7 +375,7 @@ fn glow(
     for (i, mut t, mut v) in &mut sparks {
         let n = i.0 as f32;
         let p = f[3];
-        let r = n / 90.;
+        let r = n / 36.;
         let a = r * TAU;
         let offset = match f[2] as u32 {
             1 => {
@@ -373,7 +395,7 @@ fn glow(
                 Vec3::new(a.cos(), 0., a.sin()) * (p - 0.5).sqrt() * 6.
                     + Vec3::Y * (0.1 + 0.42 * (p * TAU).sin().abs() * (n * 5.).sin().abs())
             }
-            _ if i.0 < 40 => Vec3::new(
+            _ if i.0 < 12 => Vec3::new(
                 9. * (a * 9. + hero.time * 0.04).sin(),
                 0.4 + (n + hero.time).sin() * 0.26,
                 6. * (a * 7.).cos(),

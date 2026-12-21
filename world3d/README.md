@@ -1,6 +1,6 @@
 # Exile Idle em 3D • versão experimental
 
-A exploração usa Rust, Bevy e WebAssembly. O esqueleto tem 16 ossos. A passada é calculada por distância com cinemática inversa para quadril, joelho e tornozelo. O terreno é um plano texturizado com as duas pinturas originais. Os guardas compartilham a malha do cavaleiro e usam material escuro.
+A exploração usa Rust, Bevy e WebAssembly. O espadachim encapuzado tem 16 ossos. A passada é calculada por distância com cinemática inversa para quadril, joelho e tornozelo. O terreno é um plano texturizado com as duas pinturas originais. Os guardas compartilham a malha do herói e usam material escuro.
 
 A lógica de viagem, recompensas e patrulhas usa os módulos JS do jogo. O botão **Arena e itens** abre a interface 2D. Os dois modos compartilham o save local quando abertos na mesma origem. Em arquivo local, o suporte a salvamento depende do navegador. Evite duas abas gravando o mesmo save.
 
@@ -19,7 +19,7 @@ Abra http://127.0.0.1:8080/3d.html ou use o arquivo gerado Exile-Idle-3D.html no
 
 ## Jogar
 
-- Caminhe com WASD ou setas. Clique ou toque nas trilhas e no minimapa para escolher destinos.
+- Caminhe com WASD ou setas, inclusive na diagonal, dentro dos corredores das trilhas. Solte para parar. Clique ou toque nas trilhas e no minimapa para escolher destinos.
 - Q usa Fender, E lança Centelha e R ativa Impacto. F investiga ou atravessa portais. Espaço pausa.
 - As patrulhas atacadas entregam ouro. A rota inicial passa pela capela a noroeste e pelo arco a nordeste.
 

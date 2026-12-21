@@ -1,5 +1,6 @@
+import { steer, atSite } from './steer.js';
 import { createGameState, deserializeState, serializeState, selectZone } from '../src/core/combat.js';
-import { advance, walkTo, neighbors, interact, stepPatrols, patrols, trailCast, trailSkills } from '../src/core/travel.js';
+import { advance, walkTo, interact, stepPatrols, patrols, trailCast, trailSkills } from '../src/core/travel.js';
 import { getHeroStats } from '../src/core/stats.js';
 import { regions } from '../src/data/regions.js';
 
@@ -22,24 +23,16 @@ for(const name of Object.keys(regions)){
   maps[name]=new Image();maps[name].src='./art/'+name+'.webp';
 }
 const keys={KeyW:[0,-1],KeyA:[-1,0],KeyS:[0,1],KeyD:[1,0],ArrowUp:[0,-1],ArrowLeft:[-1,0],ArrowDown:[0,1],ArrowRight:[1,0]};
-let held='',cx=117,cz=402,elapsed=0,carry=0,heading=.5,started=false;
+const held=new Set();
+let paintDelay=0,frames=0,lastSample=0;
+let cx=117,cz=402,elapsed=0,carry=0,heading=.5,started=false;
 function use(){
+  if(!atSite(s.journey,regions[s.journey.region]))return;
   const zone=interact(s);
   if(zone!==undefined){
     if(zone!==s.zoneIndex)selectZone(s,zone);
     save();location.assign('./index.html?arena');
   }else save();
-}
-function move(dx,dy){
-  const j=s.journey,map=regions[j.region];
-  if(j.route.length||s.paused)return;
-  let best=.12,next;
-  for(const id of neighbors(map,j.node)){
-    const [x,z]=map.points[id],a=x-j.x,b=z-j.y;
-    const score=(a*dx+b*dy)/Math.hypot(a,b);
-    if(score>best){next=id;best=score;}
-  }
-  if(next!==undefined)walkTo(j,next);
 }
 function aim(x,z){
   const j=s.journey;
@@ -50,8 +43,12 @@ function aim(x,z){
     const d=Math.hypot(a-x,b-z);
     if(d<best){best=d;id=i;}
   });
-  if(id===j.node&&!j.route.length)use();
-  else walkTo(j,id);
+  if(id===j.node&&atSite(j,regions[j.region])&&regions[j.region].sites[id])use();
+  else {
+    walkTo(j,id);
+    const [px,py]=points[j.node];
+    if(!j.route.length || Math.hypot(px-j.x,py-j.y)>16&&j.route[0]!==j.node)j.route.unshift(j.node);
+  }
 }
 el('world').onpointerdown=e=>{
   const {width,height,left,top}=e.target.getBoundingClientRect();
@@ -65,17 +62,17 @@ el('use').onclick=use;
 el('pause').onclick=()=>{s.paused=!s.paused;el('pause').textContent=s.paused?'Continuar':'Pausar';};
 for(const id in trailSkills)el(id).onclick=()=>trailCast(s,id,getHeroStats(s));
 window.addEventListener('keydown',e=>{
-  if(keys[e.code]){held=e.code;e.preventDefault();return;}
+  if(keys[e.code]){held.add(e.code);e.preventDefault();return;}
   if(e.repeat)return;
   if(e.code==='KeyF')use();
   if(e.code==='Space'){e.preventDefault();el('pause').click();}
   for(const id in trailSkills)if(e.code==='Key'+trailSkills[id].key)el(id).click();
 });
-window.addEventListener('keyup',e=>{if(e.code===held)held='';});
-window.addEventListener('blur',()=>held='');
+window.addEventListener('keyup',e=>{held.delete(e.code);});
+window.addEventListener('blur',()=>held.clear());
 const mini=el('mini').getContext('2d');
 function paint(j,map){
-  const site=map.sites[j.node];
+  const site=atSite(j,map)?map.sites[j.node]:null;
   if(maps[j.region].naturalWidth)mini.drawImage(maps[j.region],0,0,360,240);
   mini.beginPath();mini.moveTo(j.x/2,j.y/2);
   for(const id of j.route){const [x,y]=map.points[id];mini.lineTo(x/2,y/2);}
@@ -97,14 +94,27 @@ function paint(j,map){
 // 15 markers, lightning target. All coordinates use the shared map plane.
 window.exileStep=(dt,ready,x,z)=>{
   cx=x;cz=z;
+  const now=performance.now();
+  if(!lastSample||now-lastSample>2500){lastSample=now;frames=0;}
+  frames++;
+  if(now-lastSample>=1000){
+    el('fps').textContent=Math.round(frames*1000/(now-lastSample))+' FPS';
+    frames=0;lastSample=now;
+  }
   const j=s.journey,map=regions[j.region];
-  if(ready&&!started){started=true;el('loading').hidden=true;}
+  if(ready&&!started){paintDelay=0;started=true;el('loading').hidden=true;}
   if(!ready||s.paused)dt=0;
   carry+=dt;
   while(carry>=1/60){
-    if(keys[held])move(...keys[held]);
+    let dx=0,dy=0;
+    for(const k of held){dx+=keys[k][0];dy+=keys[k][1];}
     if(stepPatrols(s,1/60,getHeroStats(s))){j.time+=1/60;j.ttl=Math.max(0,j.ttl-1/60);}
-    else if(advance(j,1/60)){
+    else if(held.size){
+      const was=atSite(j,map)?j.node:-1;
+      steer(j,map,dx,dy,1/60);
+      j.time+=1/60;j.ttl=Math.max(0,j.ttl-1/60);
+      if(was!==j.node&&atSite(j,map)&&map.sites[j.node]?.key){interact(s);save();}
+    }else if(advance(j,1/60)){
       const site=map.sites[j.node];
       if(site?.key||site?.clue){interact(s);save();}
     }
@@ -112,7 +122,8 @@ window.exileStep=(dt,ready,x,z)=>{
   }
   elapsed+=dt;
   if(elapsed>5){save();elapsed=0;}
-  paint(j,map);
+  paintDelay-=dt;
+  if(paintDelay<=0){paint(j,map);paintDelay=1/12;}
   const f=new Float32Array(59).fill(-1);
   const effect=j.effects?.at(-1);
   if(j.swing&&effect){
@@ -120,7 +131,9 @@ window.exileStep=(dt,ready,x,z)=>{
   }
   f.set([dt,Number(j.region==='vault'),j.swing?{cleave:1,spark:2,rolling_slam:3}[j.action]:0,
     j.swing?1-j.swing/j.duration:0,heading,innerWidth/innerHeight,j.x,j.y,1]);
-  patrols(j).forEach((g,i)=>{if(Number.isFinite(g.x)&&!g.cooldown)f.set([g.x,g.y,g.flash],9+i*3);});
+  patrols(j).forEach((g,i)=>{
+    if(Number.isFinite(g.x)&&!g.cooldown)f.set([g.x,g.y,g.flash],9+i*3);
+  });
   let index=29;
   for(const [i,site] of Object.entries(map.sites)){
     const [u,v]=map.points[i];
