@@ -1,0 +1,402 @@
+mod gait;
+use bevy::{asset::AssetMetaCheck, prelude::*, render::camera::ScalingMode};
+use std::f32::consts::{PI, TAU};
+use wasm_bindgen::prelude::wasm_bindgen;
+
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_name=exileStep)]
+    fn tick(dt: f32, ready: bool, cx: f32, cz: f32) -> Box<[f32]>;
+}
+
+#[derive(Component)]
+struct Actor(usize);
+#[derive(Component)]
+struct Floor(bool);
+#[derive(Component)]
+struct Marker(usize);
+#[derive(Component)]
+struct Particle(usize);
+#[derive(Component)]
+struct Bone(usize, Quat, Vec3);
+#[derive(Resource, Default)]
+struct Frame(Vec<f32>);
+#[derive(Clone, Copy, Default)]
+struct Motion {
+    position: Vec3,
+    heading: f32,
+    stride: f32,
+    weight: f32,
+    time: f32,
+    ready: bool,
+}
+#[derive(Resource, Default)]
+struct Cast([Motion; 7]);
+#[derive(Resource)]
+struct Follow(Vec3);
+const HEIGHT: f32 = 10.0;
+fn point(x: f32, z: f32) -> Vec3 {
+    Vec3::new(x / 12., 0., z / 12.)
+}
+fn main() {
+    App::new()
+        .add_plugins(
+            DefaultPlugins
+                .set(WindowPlugin {
+                    primary_window: Some(Window {
+                        canvas: Some("#world".into()),
+                        fit_canvas_to_parent: true,
+                        prevent_default_event_handling: false,
+                        ..default()
+                    }),
+                    ..default()
+                })
+                .set(AssetPlugin {
+                    file_path: ".".into(),
+                    meta_check: AssetMetaCheck::Never,
+                    ..default()
+                }),
+        )
+        .insert_resource(ClearColor(Color::srgb(0.02, 0.05, 0.07)))
+        .insert_resource(AmbientLight {
+            color: Color::srgb(0.88, 0.93, 1.),
+            brightness: 420.,
+            ..default()
+        })
+        .insert_resource(Follow(point(117., 402.)))
+        .init_resource::<Cast>()
+        .init_resource::<Frame>()
+        .add_systems(Startup, setup)
+        .add_systems(Update, (bind, step, place, animate, glow).chain())
+        .run();
+}
+fn setup(
+    mut cmd: Commands,
+    server: Res<AssetServer>,
+    mut mesh: ResMut<Assets<Mesh>>,
+    mut mats: ResMut<Assets<StandardMaterial>>,
+) {
+    cmd.spawn((
+        Camera3d::default(),
+        Projection::from(OrthographicProjection {
+            scaling_mode: ScalingMode::FixedVertical {
+                viewport_height: HEIGHT,
+            },
+            ..OrthographicProjection::default_3d()
+        }),
+        Transform::from_xyz(10., 12., 44.).looking_at(point(117., 402.), Vec3::Y),
+    ));
+    cmd.spawn((
+        DirectionalLight {
+            illuminance: 9000.,
+            shadows_enabled: true,
+            ..default()
+        },
+        Transform::from_xyz(4., 9., 5.).looking_at(Vec3::ZERO, Vec3::Y),
+    ));
+    for vault in [false, true] {
+        let tex = if vault {
+            "art/vault.webp"
+        } else {
+            "art/wood.webp"
+        };
+        cmd.spawn((
+            Floor(vault),
+            Mesh3d(mesh.add(Plane3d::default().mesh().size(60., 40.))),
+            MeshMaterial3d(mats.add(StandardMaterial {
+                base_color_texture: Some(server.load(tex)),
+                perceptual_roughness: 1.,
+                reflectance: 0.05,
+                ..default()
+            })),
+            Transform::from_xyz(30., 0., 20.),
+        ));
+    }
+    for i in 0..7 {
+        cmd.spawn((
+            Actor(i),
+            SceneRoot(server.load("world3d/assets/sentinel.glb#Scene0")),
+            Visibility::Hidden,
+        ));
+    }
+    let gem = mesh.add(Sphere::new(0.08).mesh().ico(1).unwrap());
+    let ring = mesh.add(Torus::new(0.53, 0.57));
+    let light = |color: Color| StandardMaterial {
+        unlit: true,
+        base_color: color,
+        ..default()
+    };
+    let amber = mats.add(light(Color::srgb(1., 0.69, 0.18)));
+    let frost = mats.add(light(Color::srgb(0.13, 0.94, 1.)));
+    for i in 0..15 {
+        cmd.spawn((
+            Marker(i),
+            Mesh3d(ring.clone()),
+            MeshMaterial3d(if i == 0 { frost.clone() } else { amber.clone() }),
+            Visibility::Hidden,
+        ));
+    }
+    for i in 0..90 {
+        cmd.spawn((
+            Particle(i),
+            Mesh3d(gem.clone()),
+            MeshMaterial3d(if i % 3 == 0 {
+                amber.clone()
+            } else {
+                frost.clone()
+            }),
+            Visibility::Hidden,
+        ));
+    }
+}
+fn bind(
+    mut commands: Commands,
+    actors: Query<&Actor>,
+    parents: Query<&ChildOf>,
+    nodes: Query<(Entity, &Name, &Transform), Added<Name>>,
+    skins: Query<Entity, Added<MeshMaterial3d<StandardMaterial>>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    for (e, n, t) in &nodes {
+        if n.as_str() == "SentinelRig" || n.as_str() == "Sentinel" {
+            continue;
+        }
+        if let Some(a) = parents.iter_ancestors(e).find_map(|p| actors.get(p).ok()) {
+            commands
+                .entity(e)
+                .insert(Bone(a.0, t.rotation, t.translation));
+        }
+    }
+    for e in &skins {
+        if let Some(a) = parents.iter_ancestors(e).find_map(|p| actors.get(p).ok()) {
+            if a.0 != 0 {
+                commands
+                    .entity(e)
+                    .insert(MeshMaterial3d(materials.add(StandardMaterial {
+                        base_color: Color::srgb(0.34, 0.08, 0.12),
+                        metallic: 0.42,
+                        ..default()
+                    })));
+            }
+        }
+    }
+}
+fn step(time: Res<Time>, mut frame: ResMut<Frame>, bones: Query<&Bone>, follow: Res<Follow>) {
+    frame.0 = tick(
+        time.delta_secs().min(0.075),
+        bones.iter().any(|b| b.0 == 0),
+        follow.0.x * 12.,
+        follow.0.z * 12.,
+    )
+    .into_vec();
+}
+fn place(
+    frame: Res<Frame>,
+    mut cast: ResMut<Cast>,
+    mut follow: ResMut<Follow>,
+    mut actors: Query<(&Actor, &mut Transform, &mut Visibility)>,
+    mut floor: Query<(&Floor, &mut Visibility), Without<Actor>>,
+    mut camera: Single<&mut Transform, (With<Camera3d>, Without<Actor>)>,
+) {
+    let f = &frame.0;
+    let dt = f[0];
+    for (which, mut v) in &mut floor {
+        *v = if which.0 == (f[1] > 0.) {
+            Visibility::Visible
+        } else {
+            Visibility::Hidden
+        };
+    }
+    for (a, mut t, mut vis) in &mut actors {
+        let m = &mut cast.0[a.0];
+        let off = 6 + a.0 * 3;
+        let pos = point(f[off], f[off + 1]);
+        if f[off + 2] < 0. {
+            *vis = Visibility::Hidden;
+            m.ready = false;
+            continue;
+        }
+        *vis = Visibility::Visible;
+        let delta = pos - m.position;
+        let dist = delta.length();
+        let teleport = !m.ready || dist > 2.;
+        if teleport {
+            m.heading = 0.5;
+            m.position = pos;
+            m.ready = true;
+        }
+        let mut heading = m.heading;
+        if dist > 0.001 && !teleport {
+            heading = delta.x.atan2(delta.z);
+        }
+        if a.0 == 0 && f[2] > 0. {
+            heading = f[4];
+        }
+        if a.0 > 0 && pos.distance(point(f[6], f[7])) < 2.1 {
+            let look = point(f[6], f[7]) - pos;
+            heading = look.x.atan2(look.z);
+        }
+        let turn = heading - m.heading;
+        m.heading += turn.sin().atan2(turn.cos()) * (1. - (-dt * 18.).exp());
+        if !teleport {
+            m.stride = (m.stride + dist * TAU / gait::CYCLE) % TAU;
+        }
+        let moving = if dist > 0.001 && !teleport { 1. } else { 0. };
+        m.weight += (moving - m.weight) * (1. - (-dt * 15.).exp());
+        m.time += dt;
+        m.position = pos;
+        t.translation = pos;
+        if a.0 == 0 && f[2] == 3. {
+            t.translation.y = (f[3] * TAU).sin().max(0.) * 0.84;
+        }
+        t.rotation = Quat::from_rotation_y(m.heading);
+        t.scale = Vec3::splat(if a.0 == 0 {
+            1.
+        } else {
+            0.85 + 0.07 * (a.0 % 3) as f32
+        });
+    }
+    let mut target = cast.0[0].position;
+    let half = (HEIGHT * 0.5 * f[5]).min(30.);
+    target.x = target.x.clamp(half, 60. - half);
+    target.z = target.z.clamp(6.25, 33.75);
+    follow.0 = if follow.0.distance(target) > 5. {
+        target
+    } else {
+        follow.0.lerp(target, 1. - (-dt * 9.).exp())
+    };
+    **camera = Transform::from_translation(follow.0 + Vec3::new(0., 16., 12.))
+        .looking_at(follow.0, Vec3::Y);
+}
+fn animate(frame: Res<Frame>, cast: Res<Cast>, mut joints: Query<(&Name, &Bone, &mut Transform)>) {
+    let f = &frame.0;
+    for (n, b, mut t) in &mut joints {
+        let m = cast.0[b.0];
+        let p = m.stride;
+        let w = m.weight;
+        let side = if n.ends_with('L') { -1. } else { 1. };
+        let phase = p + if side < 0. { PI } else { 0. };
+        let stride = phase.sin() * w;
+
+        let beat = if b.0 == 0 { f[3] } else { 0. };
+        let strength = (beat * PI).sin().max(0.);
+        let slash = if f[2] == 1. { strength } else { 0. };
+        let bolt = if f[2] == 2. { strength } else { 0. };
+        let slam = if f[2] == 3. { strength } else { 0. };
+        let breathe = (m.time * 3.1).sin();
+        let hip = gait::hips(p, w, slam, breathe);
+        let [thigh, shin, boot] = gait::leg(phase, w, hip);
+        let mut rot = Vec3::ZERO;
+        t.translation = b.2;
+        match n.as_str() {
+            "Hips" => {
+                t.translation.y += hip;
+                rot.y = 0.13 * p.sin() * w;
+            }
+            "Spine" => {
+                rot.x = 0.2 * w + 0.04 * breathe + 0.36 * slam;
+                rot.y = -0.3 * p.sin() * w + slash * (beat - 0.41) * 4.8;
+            }
+            "Helm" => {
+                rot.x = -0.1 * w;
+                rot.y = 0.15 * w * p.sin();
+            }
+            "ThighL" | "ThighR" => rot.x = thigh,
+            "ShinL" | "ShinR" => rot.x = shin,
+            "BootL" | "BootR" => rot.x = boot,
+            "ArmL" | "ArmR" => {
+                rot.z = side * 0.22;
+                rot.x = 0.55 * stride - 0.1;
+                if side > 0. {
+                    rot.x -= 1.4 * slash + 1.32 * bolt + 2.27 * slam;
+                    rot.z += slash * 0.95;
+                }
+            }
+            "WristL" | "WristR" => rot.x = -0.48 - 0.47 * w + 0.38 * strength,
+            "HandR" => {
+                rot.x = 0.67 + 0.97 * strength;
+                rot.y = slash * (beat - 0.45) * 3.1;
+            }
+            "Mantle" => {
+                rot.x = -0.15 - 0.54 * w + 0.08 * (m.time * 5.).sin();
+                rot.z = 0.08 * (m.time * 3.).sin();
+            }
+            _ => continue,
+        }
+        t.rotation = b.1 * Quat::from_euler(EulerRot::YXZ, rot.y, rot.x, rot.z);
+    }
+}
+fn glow(
+    frame: Res<Frame>,
+    cast: Res<Cast>,
+    mut rings: Query<(&Marker, &mut Transform, &mut Visibility)>,
+    mut sparks: Query<(&Particle, &mut Transform, &mut Visibility), Without<Marker>>,
+) {
+    let f = &frame.0;
+    let hero = cast.0[0];
+    for (m, mut t, mut v) in &mut rings {
+        let k = 27 + m.0 * 2;
+        if m.0 > 0 && f[k] < 0. {
+            *v = Visibility::Hidden;
+            continue;
+        }
+        *v = Visibility::Visible;
+        let mut pos = if m.0 == 0 {
+            hero.position
+        } else {
+            point(f[k], f[k + 1])
+        };
+        pos.y = 0.045;
+        t.translation = pos;
+        t.scale = Vec3::splat(1. + 0.11 * (hero.time * 4.).sin());
+    }
+    for (i, mut t, mut v) in &mut sparks {
+        let n = i.0 as f32;
+        let p = f[3];
+        let r = n / 90.;
+        let a = r * TAU;
+        let offset = match f[2] as u32 {
+            1 => {
+                let angle = hero.heading - 1.7 + 3.5 * p + 1.2 * r;
+                Vec3::new(angle.sin() * 2., 1.5 - r * 0.85, angle.cos() * 2.)
+            }
+            2 => {
+                let end = point(f[57], f[58]) - hero.position;
+                end * r
+                    + Vec3::new(
+                        0.11 * (n * 0.45 + p * 31.).cos(),
+                        1.25 + 0.14 * (n * 0.56 - p * 64.).sin(),
+                        0.,
+                    )
+            }
+            3 if p >= 0.5 => {
+                Vec3::new(a.cos(), 0., a.sin()) * (p - 0.5).sqrt() * 6.
+                    + Vec3::Y * (0.1 + 0.42 * (p * TAU).sin().abs() * (n * 5.).sin().abs())
+            }
+            _ if i.0 < 40 => Vec3::new(
+                9. * (a * 9. + hero.time * 0.04).sin(),
+                0.4 + (n + hero.time).sin() * 0.26,
+                6. * (a * 7.).cos(),
+            ),
+            _ => {
+                *v = Visibility::Hidden;
+                continue;
+            }
+        };
+        *v = Visibility::Visible;
+        t.translation = if f[2] == 0. || f[2] == 3. && p < 0.5 {
+            Vec3::new(
+                10. * (hero.position.x / 10.).floor(),
+                0.,
+                10. * (hero.position.z / 10.).floor(),
+            ) + offset
+        } else {
+            hero.position + offset
+        };
+        t.scale = Vec3::splat(if f[2] == 0. || f[2] == 3. && p < 0.5 {
+            0.23
+        } else {
+            0.48 + 0.7 * (p * PI).sin()
+        });
+    }
+}

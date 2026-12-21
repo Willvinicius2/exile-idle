@@ -23,5 +23,6 @@ function bundle(file){
 }
 bundle('src/main.js');
 writeFileSync('Exile-Idle.html',read('index.html')
+  .replace(/<a [^>]*id="open3d"[^>]*>[^<]*<\/a>/,'')
   .replace('<link rel="stylesheet" href="./styles.css" />',()=>'<style>'+read('styles.css')+'</style>')
   .replace('<script type="module" src="./src/main.js"></script>',()=>'<script>"use strict";const modules={};\n'+[...modules.values()].join('\n')+'</script>'));

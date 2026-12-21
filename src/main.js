@@ -12,6 +12,13 @@ import {
 import { createRenderer } from './render/renderer.js';
 import { createHud } from './ui/hud.js';
 
+const entry3d = document.getElementById('open3d');
+if (entry3d?.hidden && location.protocol !== 'file:') {
+  fetch('./world3d/pkg/exile3d.js',{method:'HEAD'}).then(response=>{
+    if(response.ok)entry3d.hidden=false;
+  }).catch(()=>{});
+}
+
 const STORAGE_KEY = 'exile_idle_v2';
 
 function loadSavedState() {
@@ -37,6 +44,7 @@ let state = loadSavedState() || createGameState();
 const canvas = document.getElementById('arena-canvas');
 const renderer = createRenderer(canvas);
 const exploration = createExploration(canvas,()=>state,()=>saveState(state));
+if(new URLSearchParams(location.search).has("arena"))document.getElementById("mode").click();
 const hud = createHud({
   getState: () => state,
   icons: renderer.icons,

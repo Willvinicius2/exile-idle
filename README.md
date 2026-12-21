@@ -1,5 +1,7 @@
 # Exile Idle
 
+
+**[Exploração 3D em Rust e Bevy](world3d/README.md)** — compilação opcional. O jogo 2D permanece disponível sem Rust.
 ARPG de navegador em JavaScript e Canvas. Explore o Vale dos Exilados ou alterne para as ondas automáticas do Ato I. O combate da arena fica suspenso durante a exploração.
 
 ## Primeiros passos

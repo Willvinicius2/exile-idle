@@ -1268,3 +1268,4 @@ button:focus-visible{outline:2px solid #92eddd}
 #trail-skills button[data-skill=spark]{--glint:#70acff}
 #trail-skills button[data-skill=rolling_slam]{--glint:#ff9549}
 body:not(.exploring) #trail-skills{display:none}
+#open3d{text-decoration:none;display:flex;align-items:center;color:#91f4de}
