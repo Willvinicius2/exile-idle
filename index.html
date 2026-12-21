@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Exile Idle — ARPG Idle Top-Down em Pixel Art</title>
+  <meta
+    name="description"
+    content="Exile Idle: ARPG idle top-down em pixel art inspirado em Path of Exile 2 com gemas de suporte, crafting com Orbs, árvore de passivas interativa e chefes telegrafados."
+  />
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div class="brand-group">
+        <h1>Exile Idle</h1>
+        <span class="brand-sub">ARPG Idle Top-Down · Pixel Art</span>
+      </div>
+      <div class="topbar-telemetry">
+        <span class="pill" id="hud-zone-badge">Ato I · Clareira Sombria</span>
+        <span class="pill" id="hud-wave-badge">Onda 1/4</span>
+        <span class="pill" id="hud-dps">0 DPS</span>
+        <span class="pill pill-gold" id="hud-gold">0 Ouro</span>
+        <span class="pill" id="hud-kills">0 Abates</span>
+      </div>
+    </header>
+
+    <div class="main-layout">
+      <section class="stage-column" aria-label="Arena e Barra de Ações">
+        <div class="arena-frame">
+          <canvas
+            id="arena-canvas"
+            width="360"
+            height="216"
+            title="Clique nos itens no chão para coletar imediatamente"
+            aria-label="Arena top-down 2.5D de combate automático em pixel art"
+          ></canvas>
+        </div>
+
+        <section class="action-deck" aria-label="Orbes, Frasco e Gemas de Habilidade">
+          <div class="action-bar-row">
+            <div class="orb-box">
+              <div class="orb orb-life">
+                <div class="orb-fill" id="orb-life-fill" style="height: 100%"></div>
+                <span class="orb-label" id="orb-life-text">145/145</span>
+              </div>
+              <span class="orb-caption">Vida</span>
+            </div>
+
+            <div class="center-rack">
+              <div class="flask-group">
+                <button
+                  type="button"
+                  id="btn-flask"
+                  class="flask-btn"
+                  title="Frasco de Vida [Tecla 1] — Restaura 45% da Vida Máxima"
+                >
+                  <span class="flask-liquid" id="flask-fill" style="height: 100%"></span>
+                  <img id="flask-icon" alt="" class="flask-px-icon" />
+                  <span class="flask-text" id="flask-charges">30/30</span>
+                </button>
+                <label class="inline-check">
+                  <input type="checkbox" id="chk-auto-flask" checked />
+                  Auto
+                </label>
+              </div>
+
+              <div class="skill-slots" id="skill-slots"></div>
+            </div>
+
+            <div class="orb-box">
+              <div class="orb orb-mana">
+                <div class="orb-fill" id="orb-mana-fill" style="height: 100%"></div>
+                <span class="orb-label" id="orb-mana-text">85/85</span>
+              </div>
+              <span class="orb-caption">Mana</span>
+            </div>
+          </div>
+
+          <div class="xp-track">
+            <div class="xp-fill" id="xp-fill" style="width: 0%"></div>
+            <span class="xp-label" id="xp-text">Nível 1 · 0/45 XP (0%)</span>
+          </div>
+        </section>
+      </section>
+
+      <aside class="sidebar" aria-label="Painel do Exilado, Gemas, Itens e Passivas">
+        <div class="tab-strip" role="tablist">
+          <button type="button" role="tab" id="tab-btn-zones" class="tab-btn is-active" data-tab-target="zones">Zonas</button>
+          <button type="button" role="tab" id="tab-btn-gems" class="tab-btn" data-tab-target="gems">Gemas</button>
+          <button type="button" role="tab" id="tab-btn-items" class="tab-btn" data-tab-target="items">Itens</button>
+          <button type="button" role="tab" id="tab-btn-passives" class="tab-btn" data-tab-target="passives">Passivas</button>
+        </div>
+
+        <div class="panel-body" data-tab-panel="zones">
+          <div class="controls-grid">
+            <button type="button" id="btn-pause" class="btn">Pausar</button>
+            <button type="button" id="btn-speed" class="btn">Velocidade: 1×</button>
+            <button type="button" id="btn-summon-boss" class="btn btn-boss">Invocar Chefe Agora</button>
+            <button type="button" id="btn-waystone" class="btn btn-waystone">Pedra de Caminho: Normal</button>
+          </div>
+          <label class="inline-check">
+            <input type="checkbox" id="chk-auto-advance" checked />
+            Avançar automaticamente ao derrotar o Chefe
+          </label>
+          <div class="zone-list" id="zone-list"></div>
+
+          <div class="section-label">Registro & Progresso</div>
+          <ul class="log-list" id="combat-log-list"></ul>
+          <div class="save-row">
+            <button type="button" id="btn-save-now" class="btn">Salvar</button>
+            <span class="save-status" id="save-status">Save automático ativo</span>
+            <button type="button" id="btn-reset-save" class="btn btn-danger">Resetar</button>
+          </div>
+          <div class="confirm-row" id="reset-confirm-row" hidden>
+            <span>Apagar personagem salvo?</span>
+            <div class="confirm-actions">
+              <button type="button" id="btn-reset-confirm" class="btn btn-danger">Confirmar</button>
+              <button type="button" id="btn-reset-cancel" class="btn">Cancelar</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-body" data-tab-panel="gems" hidden>
+          <p class="gems-hint">Selecione um encaixe da habilidade e clique em uma Gema de Suporte abaixo para alterar a mecânica.</p>
+          <div class="gems-skill-list" id="gems-skill-list"></div>
+          <div class="section-label">Gemas de Suporte</div>
+          <div class="support-stash" id="support-stash"></div>
+        </div>
+
+        <div class="panel-body" data-tab-panel="items" hidden>
+          <div class="section-label">Equipamento (clique para forjar)</div>
+          <div class="equipped-grid" id="equipped-slots"></div>
+          <div id="crafting-bench"></div>
+
+          <div class="inv-header-row">
+            <span class="section-label">Mochila</span>
+            <label class="inline-check">
+              Auto-desmontar:
+              <select id="select-auto-dismantle" class="select-compact">
+                <option value="none">Nenhum</option>
+                <option value="normal">Normais</option>
+                <option value="magic">Normais + Mágicos</option>
+              </select>
+            </label>
+          </div>
+          <div class="inventory-list" id="inventory-list"></div>
+        </div>
+
+        <div class="panel-body" data-tab-panel="passives" hidden>
+          <div class="hero-header-row">
+            <strong id="hero-level-badge">Exilado · Nível 1</strong>
+            <span class="points-badge" id="unspent-points-badge">0 pontos livres</span>
+          </div>
+
+          <div class="passive-tree-wrap">
+            <svg id="passive-tree-svg" viewBox="0 0 300 230" aria-label="Árvore de Passivas interativa"></svg>
+          </div>
+          <div class="passive-detail-card" id="passive-detail"></div>
+
+          <div class="attr-compact-row">
+            <div class="attr-chip">
+              <span style="color:#f87171">FOR <strong id="attr-str">10</strong></span>
+              <button type="button" id="btn-add-str" class="btn-mini">+1</button>
+            </div>
+            <div class="attr-chip">
+              <span style="color:#4ade80">DES <strong id="attr-dex">10</strong></span>
+              <button type="button" id="btn-add-dex" class="btn-mini">+1</button>
+            </div>
+            <div class="attr-chip">
+              <span style="color:#60a5fa">INT <strong id="attr-int">10</strong></span>
+              <button type="button" id="btn-add-int" class="btn-mini">+1</button>
+            </div>
+          </div>
+
+          <div class="stats-grid" id="stats-grid"></div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

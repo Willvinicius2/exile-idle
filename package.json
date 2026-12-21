@@ -1,0 +1,10 @@
+{
+  "name": "exile-idle",
+  "version": "0.1.0",
+  "description": "Idle ARPG top-down em pixel art inspirado em Path of Exile 2 (Fase 1 MVP)",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/core.test.mjs"
+  }
+}
