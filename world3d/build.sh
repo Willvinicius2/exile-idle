@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+node world3d/terrain.mjs
 (
   cd world3d
   cargo build --locked --release --target wasm32-unknown-unknown "$@"

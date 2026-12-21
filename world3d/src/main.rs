@@ -1,5 +1,6 @@
 mod gait;
 mod strike;
+mod terrain;
 use bevy::{asset::AssetMetaCheck, prelude::*, render::camera::ScalingMode};
 use std::f32::consts::{PI, TAU};
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -16,6 +17,8 @@ struct Actor(usize);
 struct Floor(bool);
 #[derive(Component)]
 struct Marker(usize);
+#[derive(Component)]
+struct Shade(usize);
 #[derive(Component)]
 struct Particle(usize);
 #[derive(Component)]
@@ -35,7 +38,7 @@ struct Motion {
 struct Cast([Motion; 7]);
 #[derive(Resource)]
 struct Follow(Vec3);
-const HEIGHT: f32 = 10.0;
+const HEIGHT: f32 = 9.0;
 fn point(x: f32, z: f32) -> Vec3 {
     Vec3::new(x / 12., 0., z / 12.)
 }
@@ -117,29 +120,24 @@ fn setup(
         },
         Transform::default(),
     ));
-    for vault in [false, true] {
-        let tex = if vault {
-            "art/vault.webp"
-        } else {
-            "art/wood.webp"
-        };
-        cmd.spawn((
-            Floor(vault),
-            Mesh3d(mesh.add(Plane3d::default().mesh().size(60., 40.))),
-            MeshMaterial3d(mats.add(StandardMaterial {
-                base_color_texture: Some(server.load(tex)),
-                unlit: true,
-                perceptual_roughness: 1.,
-                reflectance: 0.05,
-                ..default()
-            })),
-            Transform::from_xyz(30., 0., 20.),
-        ));
-    }
+    terrain::spawn(&mut cmd, &mut mesh, &mut mats);
+    let shade = mesh.add(Cylinder::new(0.49, 0.012));
+    let shade_mat = mats.add(StandardMaterial {
+        base_color: Color::srgba(0.018, 0.013, 0.055, 0.45),
+        alpha_mode: AlphaMode::Blend,
+        unlit: true,
+        ..default()
+    });
     for i in 0..7 {
         cmd.spawn((
+            Shade(i),
+            Mesh3d(shade.clone()),
+            MeshMaterial3d(shade_mat.clone()),
+            Visibility::Hidden,
+        ));
+        cmd.spawn((
             Actor(i),
-            SceneRoot(server.load("world3d/assets/sentinel.glb#Scene0")),
+            SceneRoot(server.load("world3d/assets/ranger.glb#Scene0")),
             Visibility::Hidden,
         ));
     }
@@ -202,7 +200,7 @@ fn bind(
                 commands
                     .entity(e)
                     .insert(MeshMaterial3d(materials.add(StandardMaterial {
-                        base_color: Color::srgb(0.40, 0.09, 0.42),
+                        base_color: Color::srgb(0.44, 0.1, 0.52),
                         metallic: 0.42,
                         ..default()
                     })));
@@ -230,6 +228,9 @@ fn place(
     let f = &frame.0;
     let dt = f[0];
     for (which, mut v) in &mut floor {
+        if (*v == Visibility::Visible) == (which.0 == (f[1] > 0.)) {
+            continue;
+        }
         *v = if which.0 == (f[1] > 0.) {
             Visibility::Visible
         } else {
@@ -240,8 +241,8 @@ fn place(
         let m = &mut cast.0[a.0];
         let off = 6 + a.0 * 3;
         let mut pos = point(f[off], f[off + 1]);
-        let beyond_view = (pos.x - follow.0.x).abs() > HEIGHT * 0.5 * f[5] + 2.
-            || (pos.z - follow.0.z).abs() > 8.5;
+        let screen = Quat::from_rotation_y(-PI / 6.) * (pos - follow.0);
+        let beyond_view = screen.x.abs() > HEIGHT * 0.5 * f[5] + 2. || screen.z.abs() > 8.5;
         if f[off + 2] < 0. || (a.0 != 0 && beyond_view) {
             *vis = Visibility::Hidden;
             m.ready = false;
@@ -305,15 +306,15 @@ fn place(
         });
     }
     let mut target = cast.0[0].position;
-    let half = (HEIGHT * 0.5 * f[5]).min(30.);
+    let half = (HEIGHT * 0.5 * f[5]).min(7.);
     target.x = target.x.clamp(half, 60. - half);
-    target.z = target.z.clamp(6.25, 33.75);
+    target.z = target.z.clamp(4., 36.);
     follow.0 = if follow.0.distance(target) > 5. {
         target
     } else {
         follow.0.lerp(target, 1. - (-dt * 9.).exp())
     };
-    **camera = Transform::from_translation(follow.0 + Vec3::new(0., 16., 12.))
+    **camera = Transform::from_translation(follow.0 + Vec3::new(6., 16., 10.392305))
         .looking_at(follow.0, Vec3::Y);
 }
 fn animate(frame: Res<Frame>, cast: Res<Cast>, mut joints: Query<(&Name, &Bone, &mut Transform)>) {
@@ -381,11 +382,24 @@ fn glow(
     frame: Res<Frame>,
     cast: Res<Cast>,
     mut flash: Single<(&mut PointLight, &mut Transform), (Without<Marker>, Without<Particle>)>,
+    mut shadows: Query<
+        (&Shade, &mut Transform, &mut Visibility),
+        (Without<Particle>, Without<Marker>, Without<PointLight>),
+    >,
     mut rings: Query<(&Marker, &mut Transform, &mut Visibility)>,
     mut sparks: Query<(&Particle, &mut Transform, &mut Visibility), Without<Marker>>,
 ) {
     let f = &frame.0;
     let hero = cast.0[0];
+    for (id, mut t, mut v) in &mut shadows {
+        let actor = cast.0[id.0];
+        *v = if actor.ready {
+            Visibility::Visible
+        } else {
+            Visibility::Hidden
+        };
+        t.translation = actor.position + Vec3::new(-0.07, 0.022, -0.08);
+    }
     let (light, loc) = &mut *flash;
     let action = f[2] as u8;
     let pulse = (1. - (f[3] - 0.49).abs() * 4.5).max(0.);

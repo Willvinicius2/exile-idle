@@ -1,6 +1,6 @@
 # Exile Idle em 3D • versão experimental
 
-A exploração usa Rust, Bevy e WebAssembly. O espadachim encapuzado tem 16 ossos. A passada é calculada por distância com cinemática inversa para quadril, joelho e tornozelo. O terreno é um plano texturizado com as duas pinturas originais. Os guardas compartilham a malha do herói e usam material escuro.
+A exploração usa Rust, Bevy e WebAssembly. O espadachim encapuzado tem 16 ossos. A passada é calculada por distância com cinemática inversa para quadril, joelho e tornozelo. O vale e o ossuário têm relevo em blocos. O script terrain.mjs gera os dois mapas a partir das trilhas e produz arquivos binários intermediários antes da compilação. O Bevy agrupa a geometria por trechos de seis metros. A câmera usa projeção ortográfica com rotação horizontal de 30 graus. Os guardas compartilham a malha do herói e usam material escuro.
 
 A lógica de viagem, recompensas e patrulhas usa os módulos JS do jogo. O botão **Arena e itens** abre a interface 2D. Os dois modos compartilham o save local quando abertos na mesma origem. Em arquivo local, o suporte a salvamento depende do navegador. Evite duas abas gravando o mesmo save.
 
@@ -32,4 +32,4 @@ rustc --edition=2021 --test world3d/src/gait.rs -o /tmp/exile-gait
 node world3d/check.mjs
 ```
 
-A última verificação requer o WASM compilado. Ela testa a estrutura do módulo e do esqueleto, além de simular controles e a passagem secreta sem criar um contexto gráfico. Para gerar a malha novamente, execute `blender -b -P forge.py` dentro da pasta world3d com Blender 4.3.
+A última verificação requer o WASM compilado. Ela testa a estrutura do módulo e do esqueleto, além de simular controles e a passagem secreta sem criar um contexto gráfico. Para gerar a malha novamente, execute `blender -b -P ranger.py` dentro da pasta world3d com Blender 4.3.

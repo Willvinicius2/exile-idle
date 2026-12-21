@@ -3,3 +3,5 @@ node_modules/
 world3d/target/
 world3d/pkg/
 Exile-Idle-3D.html
+
+world3d/assets/*.bin

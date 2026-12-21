@@ -25,7 +25,7 @@ let client=[...modules.values()].join('\n')
 const glue=text('world3d/pkg/exile3d.js').replaceAll('arg0.fetch(getStringFromWasm0(arg1, arg2))','loadAsset(getStringFromWasm0(arg1, arg2))');
 const compressed=gzipSync(read('world3d/pkg/exile3d_bg.wasm'),{level:9}).toString('base64');
 const contents={};
-for(const f of ['art/wood.webp','art/vault.webp','world3d/assets/sentinel.glb']){
+for(const f of ['art/wood.webp','art/vault.webp','world3d/assets/ranger.glb']){
   contents[f]='data:'+(f.endsWith('glb')?'model/gltf-binary':'image/webp')+';base64,'+data(f);
 }
 const bundle=glue+'\nconst embedded='+JSON.stringify(contents)+';\n'+

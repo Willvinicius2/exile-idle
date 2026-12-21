@@ -4,6 +4,9 @@ import { advance, walkTo, interact, stepPatrols, patrols, trailCast, trailSkills
 import { getHeroStats } from '../src/core/stats.js';
 import { regions } from '../src/data/regions.js';
 
+// Inverse of the 30 degree camera yaw. The ground projects at 80% height.
+const cos=Math.sqrt(3)/2, sin=.5, span=108;
+const ground=(u,v)=>[u*cos+v*sin,v*cos-u*sin];
 const el=id=>document.getElementById(id);
 const key='exile_idle_v2';
 let s, blocked=false;
@@ -52,7 +55,8 @@ function aim(x,z){
 }
 el('world').onpointerdown=e=>{
   const {width,height,left,top}=e.target.getBoundingClientRect();
-  aim(cx+120*(e.clientX-left-width/2)/height,cz+150*((e.clientY-top)/height-.5));
+  const [x,z]=ground(span*(e.clientX-left-width/2)/height,span/.8*((e.clientY-top)/height-.5));
+  aim(cx+x,cz+z);
 };
 el('mini').onpointerdown=e=>{
   const {width,height,left,top}=e.target.getBoundingClientRect();
@@ -74,6 +78,21 @@ const mini=el('mini').getContext('2d');
 function paint(j,map){
   const site=atSite(j,map)?map.sites[j.node]:null;
   if(maps[j.region].naturalWidth)mini.drawImage(maps[j.region],0,0,360,240);
+  mini.fillStyle='#0415236b';mini.fillRect(0,0,360,240);
+  mini.beginPath();
+  for(const [a,b] of map.edges){
+    mini.moveTo(map.points[a][0]/2,map.points[a][1]/2);
+    mini.lineTo(map.points[b][0]/2,map.points[b][1]/2);
+  }
+  mini.strokeStyle=j.region==='wood'?'#ffe2a991':'#ead0ffaa';
+  mini.lineWidth=2;mini.stroke();
+  for(const [i,site] of Object.entries(map.sites)){
+    if(site.zone===undefined&&!site.exit&&!(site.key==='seal'&&!j.found.includes('seal')))continue;
+    if(site.requires&&!j.found.includes(site.requires))continue;
+    const [x,y]=map.points[i];
+    mini.fillStyle=site.exit?'#ca94ff':site.key==='seal'?'#ffca4d':'#f78a54';
+    mini.fillRect(x/2-4,y/2-4,8,8);
+  }
   mini.beginPath();mini.moveTo(j.x/2,j.y/2);
   for(const id of j.route){const [x,y]=map.points[id];mini.lineTo(x/2,y/2);}
   mini.strokeStyle='#ffce61';mini.lineWidth=3;mini.stroke();
@@ -111,7 +130,7 @@ window.exileStep=(dt,ready,x,z)=>{
     if(stepPatrols(s,1/60,getHeroStats(s))){j.time+=1/60;j.ttl=Math.max(0,j.ttl-1/60);}
     else if(held.size){
       const was=atSite(j,map)?j.node:-1;
-      steer(j,map,dx,dy,1/60);
+      steer(j,map,...ground(dx,dy),1/60);
       j.time+=1/60;j.ttl=Math.max(0,j.ttl-1/60);
       if(was!==j.node&&atSite(j,map)&&map.sites[j.node]?.key){interact(s);save();}
     }else if(advance(j,1/60)){
@@ -136,8 +155,8 @@ window.exileStep=(dt,ready,x,z)=>{
       const label=document.createElement('span');
       label.className='hit';
       label.textContent=Math.round(g.lastDamage);
-      label.style.left=(innerWidth/2+(g.x-cx)*innerHeight/120)+'px';
-      label.style.top=(innerHeight*.38+(g.y-cz)*innerHeight/150)+'px';
+      label.style.left=(innerWidth/2+((g.x-cx)*cos-(g.y-cz)*sin)*innerHeight/span)+'px';
+      label.style.top=(innerHeight*.38+((g.y-cz)*cos+(g.x-cx)*sin)*innerHeight*.8/span)+'px';
       label.style.color=j.action==='spark'?'#95edff':j.backhand&&j.action==='cleave'?'#78ffde':'#ffcf75';
       document.body.appendChild(label);
       setTimeout(()=>label.remove(),600);
