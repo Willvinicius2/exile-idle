@@ -206,3 +206,66 @@ test('Simulation handles combat, Waystone toggle, crafting, equipping, ground lo
   assert.equal(triggerFlask(state), true);
   assert.equal(state.flask.charges, 10);
 });
+import { commandAt } from '../src/core/combat.js';
+test('Manual focus toggles, roll shares cooldown and respects pause', () => {
+  const s=createGameState();
+  const e=s.enemies[0];
+  e.spawnTimer=0;
+  commandAt(s,e.x,e.y-10);
+  assert.equal(s.focusId,e.id);
+  commandAt(s,e.x,e.y-10);
+  assert.equal(s.focusId,null);
+  s.enemies=[];
+  s.paused=true;
+  commandAt(s,30,100);
+  assert.equal(s.dodgeTimer,0);
+  s.paused=false;
+  commandAt(s,30,100);
+  assert.ok(s.dodgeTimer>0 && s.dodgeCooldown>0);
+  commandAt(s,320,100);
+  assert.ok(s.dodgeDirX<0);
+});
+
+import { regions } from '../src/data/regions.js';
+import { walkTo, advance, interact, route, stepPatrols } from '../src/core/travel.js';
+test('All trails connect and every path can be walked',()=>{
+  for(const map of Object.values(regions)){
+    for(let i=1;i<map.points.length;i++)assert.equal(route(map,0,i).at(-1),i);
+  }
+});
+test('Seal, secret entrance, runes, altar, return trip and one-time rewards survive v2 save',()=>{
+  let s=createGameState();
+  function visit(node){
+    walkTo(s.journey,node);
+    for(let i=0;i<2000 && s.journey.route.length;i++)advance(s.journey,1/60);
+    assert.equal(s.journey.node,node);
+    interact(s);
+  }
+  visit(40);
+  assert.equal(s.journey.region,'wood');
+  visit(12);visit(40);
+  assert.equal(s.journey.region,'vault');
+  visit(10);
+  assert.ok(!s.journey.found.includes('altar'));
+  visit(5);visit(19);
+  const gold=s.hero.gold, chaos=s.orbs.chaos;
+  visit(10);
+  s=deserializeState(serializeState(s));
+  visit(10);
+  assert.equal(s.hero.gold,gold+250);
+  assert.equal(s.orbs.chaos,chaos+1);
+  visit(0);
+  assert.equal(s.journey.region,'wood');
+  assert.equal(s.journey.node,40);
+});
+test('Road patrols pay once per defeat and cannot block a trail indefinitely',()=>{
+  const s=createGameState(),j=s.journey;
+  walkTo(j,12);
+  for(let i=0;i<2400&&j.route.length;i++){
+    if(stepPatrols(s,1/60,{baseDamage:14,increasedPhys:0,attackSpeed:1.25}))j.time+=1/60;
+    else advance(j,1/60);
+  }
+  assert.equal(j.node,12);
+  assert.ok(s.hero.kills>0);
+  assert.equal(s.hero.gold,s.hero.kills*8);
+});

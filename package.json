@@ -1,7 +1,7 @@
 {
   "name": "exile-idle",
-  "version": "0.1.0",
-  "description": "Idle ARPG top-down em pixel art inspirado em Path of Exile 2 (Fase 1 MVP)",
+  "version": "0.2.0",
+  "description": "ARPG idle com exploração de trilhas, mapas secretos e combate automático",
   "type": "module",
   "private": true,
   "scripts": {

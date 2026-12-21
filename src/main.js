@@ -1,6 +1,8 @@
+import { createExploration } from './ui/exploration.js';
 import { ARENA } from './data/zones.js';
 import {
   createGameState,
+  commandAt,
   stepSimulation,
   triggerFlask,
   pickupDropAtCanvasPos,
@@ -34,6 +36,7 @@ let state = loadSavedState() || createGameState();
 
 const canvas = document.getElementById('arena-canvas');
 const renderer = createRenderer(canvas);
+const exploration = createExploration(canvas,()=>state,()=>saveState(state));
 const hud = createHud({
   getState: () => state,
   icons: renderer.icons,
@@ -56,15 +59,19 @@ canvas.addEventListener('click', (ev) => {
   if (rect.width <= 0 || rect.height <= 0) return;
   const cx = ((ev.clientX - rect.left) / rect.width) * ARENA.width;
   const cy = ((ev.clientY - rect.top) / rect.height) * ARENA.height;
-  if (pickupDropAtCanvasPos(state, cx, cy)) {
-    hud.sync(true);
-  }
+  if (exploration.active) { exploration.click(cx,cy); return; }
+  if (!pickupDropAtCanvasPos(state, cx, cy)) commandAt(state,cx,cy);
+  hud.sync(true);
 });
 
 // Keyboard shortcuts: 1 = Frasco de Vida, 2 = Velocidade 1x/2x, Space = Pausar
 window.addEventListener('keydown', (ev) => {
   const tag = document.activeElement?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (ev.repeat && !(exploration.active && /^(Key[WASD]|Arrow)/.test(ev.code))) return;
+  if (exploration.key(ev)) return;
+  const skill = {KeyQ:"cleave", KeyW:"spark", KeyE:"rolling_slam"}[ev.code];
+  if (skill && !exploration.active && !state.paused) document.getElementById("btn-skill-"+skill)?.click();
   if (ev.key === '1') {
     triggerFlask(state);
     hud.sync();
@@ -94,14 +101,16 @@ function frame(now) {
   accumulator += rawDt * mult;
 
   let steps = 0;
-  while (accumulator >= FIXED_DT && steps < 8) {
-    stepSimulation(state, FIXED_DT);
+  while (accumulator >= FIXED_DT && steps < 12) {
+    if (exploration.active) exploration.step(FIXED_DT);
+    else stepSimulation(state, FIXED_DT);
     accumulator -= FIXED_DT;
     steps += 1;
   }
-  if (steps >= 8) accumulator = 0;
+  if (steps >= 12) accumulator = 0;
 
-  renderer.render(state);
+  if (exploration.active) exploration.draw();
+  else renderer.render(state);
 
   hudTimer += rawDt;
   if (hudTimer >= 0.08) {

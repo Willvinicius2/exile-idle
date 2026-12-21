@@ -1,11 +1,12 @@
+import { actor, backdrop } from './illustrations.js';
 import { ARENA, ZONES } from '../data/zones.js';
 import { createSpriteAtlas, createPropAtlas, createIconAtlas, bakeZoneFloor } from './sprites.js';
 
 export function createRenderer(canvas) {
-  canvas.width = ARENA.width;
-  canvas.height = ARENA.height;
+  canvas.width = ARENA.width * 3;
+  canvas.height = ARENA.height * 3;
   const ctx = canvas.getContext('2d');
-  ctx.imageSmoothingEnabled = false;
+  ctx.setTransform(3,0,0,3,0,0);
 
   const atlas = createSpriteAtlas();
   const props = createPropAtlas();
@@ -20,7 +21,7 @@ export function createRenderer(canvas) {
   }
 
   function drawOutlinedText(text, x, y, color, size = 8) {
-    ctx.font = `bold ${size}px monospace`;
+    ctx.font = `bold ${size}px system-ui`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const rx = Math.round(x);
@@ -36,7 +37,7 @@ export function createRenderer(canvas) {
 
   function render(state) {
     const zone = ZONES[state.zoneIndex];
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = true;
     ctx.save();
 
     if (state.shake > 0.2) {
@@ -46,7 +47,8 @@ export function createRenderer(canvas) {
     }
 
     // 1. Baked 2.5D Gothic Floor & Walls
-    ctx.drawImage(getFloor(zone.theme), 0, 0);
+    const painted = backdrop(ctx,state.zoneIndex);
+    if (!painted) ctx.drawImage(getFloor(zone.theme), 0, 0);
 
     // 2. Persistent Ground Decals (Blood, Rot, Slam Cracks)
     for (let i = 0; i < state.decals.length; i++) {
@@ -100,7 +102,7 @@ export function createRenderer(canvas) {
       const sprite = g.facing < 0 ? frame.flipped : frame.normal;
       ctx.save();
       ctx.globalAlpha = (g.life / g.maxLife) * 0.45;
-      ctx.drawImage(sprite, Math.round(g.x - frame.w / 2), Math.round(g.y - frame.h + 4));
+      if (!actor(ctx,g,"hero",false,true)) ctx.drawImage(sprite, Math.round(g.x - frame.w / 2), Math.round(g.y - frame.h + 4));
       ctx.restore();
     }
 
@@ -113,10 +115,10 @@ export function createRenderer(canvas) {
     ];
 
     const worldItems = [];
-    for (let i = 0; i < braziers.length; i++) {
+    for (let i = 0; !painted && i < braziers.length; i++) {
       worldItems.push({ kind: 'brazier', idx: i, x: braziers[i].x, y: braziers[i].y });
     }
-    for (const pr of zone.props || []) {
+    for (const pr of painted ? [] : zone.props || []) {
       worldItems.push({ kind: 'prop', propKind: pr.kind, x: pr.x, y: pr.y });
     }
     if (state.respawnTimer <= 0) {
@@ -164,6 +166,7 @@ export function createRenderer(canvas) {
         }
       } else if (item.kind === 'hero') {
         const h = state.hero;
+        if (actor(ctx,h,"hero")) continue;
         const frames = atlas.hero;
         const fIdx = h.attackSwingTimer > 0 ? 4 : Math.floor(h.animPhase) % 4;
         const f = frames[fIdx];
@@ -186,7 +189,7 @@ export function createRenderer(canvas) {
         const frames = atlas[e.sprite] || atlas.walker;
         const f = frames[Math.floor(e.animPhase) % frames.length];
         const rx = Math.round(e.x - f.w / 2);
-        const ry = Math.round(e.y - f.h + 4);
+        const ry = Math.round(e.y - (e.isBoss ? 44 : 25));
 
         if (e.spawnTimer > 0) {
           ctx.save();
@@ -210,7 +213,7 @@ export function createRenderer(canvas) {
           ctx.restore();
         }
 
-        // Ground shadow
+        if (!actor(ctx,e,e.sprite,state.focusId===e.id)) {
         ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
         ctx.fillRect(
           Math.round(e.x - (e.isBoss ? 10 : 6)),
@@ -227,7 +230,8 @@ export function createRenderer(canvas) {
             : e.facing < 0
               ? f.flipped
               : f.normal;
-        ctx.drawImage(img, rx, ry);
+        ctx.drawImage(img, rx, e.y - f.h + 4);
+        }
 
         // Ignite burning flame pixels
         if (e.igniteTimer > 0) {

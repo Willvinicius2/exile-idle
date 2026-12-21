@@ -669,6 +669,17 @@ export function createHud({ getState, icons, onSave, onReset }) {
     el.goldValue.textContent = `${state.hero.gold} Ouro`;
     el.killsValue.textContent = `${state.hero.kills} Abates`;
 
+    const focused = state.enemies.find(e => e.id === state.focusId && e.hp>0);
+    document.getElementById('combat-mode').textContent = state.paused ? 'Pausado' : focused ? 'Foco · '+focused.name : 'Combate automático';
+    document.getElementById('roll').textContent = state.dodgeCooldown>0 ? 'Esquiva '+state.dodgeCooldown.toFixed(1)+'s' : 'Esquiva pronta';
+    document.getElementById('goal').textContent = state.isBossWave ? 'Derrote o chefe da zona' : 'Elimine os inimigos da onda '+state.wave+' de '+zone.wavesBeforeBoss;
+    const progress = document.getElementById('progress');
+    const marker = zone.id+':'+state.wave+':'+state.isBossWave;
+    if (progress.dataset.marker !== marker) {
+      progress.dataset.marker = marker;
+      progress.innerHTML = Array.from({length:zone.wavesBeforeBoss+1}, (_,i) =>
+        '<i class="'+(i < (state.isBossWave ? zone.wavesBeforeBoss : state.wave-1) ? 'done' : i === (state.isBossWave ? zone.wavesBeforeBoss : state.wave-1) ? 'now' : '')+'"></i>').join('');
+    }
     // Orbs & XP
     const hpPct = Math.max(0, Math.min(100, (state.hero.hp / stats.maxLife) * 100));
     const manaPct = Math.max(0, Math.min(100, (state.hero.mana / stats.maxMana) * 100));

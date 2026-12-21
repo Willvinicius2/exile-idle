@@ -1178,3 +1178,87 @@ body {
     grid-template-columns: 1fr;
   }
 }
+/* Courtyard interface */
+body {background:radial-gradient(ellipse at 22% 0,#142930,transparent 65%),#080e13;color:#e4e6df}
+.app-shell{max-width:1350px;padding:12px 24px;gap:16px}
+.topbar{background:none;border:0;border-bottom:1px solid #bc955356;border-radius:0;padding:5px 0 14px}
+.brand-group{align-items:center}
+.brand-group h1{font:normal 27px Georgia,serif;letter-spacing:.11em;color:#ffdfa5}
+.brand-sub{display:none}
+.pill{background:none;border:0;padding:4px 10px;color:#c0d0d6;font-size:13px}
+#hud-zone-badge{color:#f5d8a0;font:17px Georgia,serif}
+#hud-wave-badge{background:#153238;color:#89e3d6;border-radius:20px}
+#hud-gold{color:#ffcf77}
+.main-layout{gap:18px;grid-template-columns:minmax(0,1fr) 370px}
+.arena-frame{padding:0;border:1px solid #a38857;border-radius:13px;overflow:hidden}
+#arena-canvas{image-rendering:auto;touch-action:manipulation}
+.guide{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;color:#afbec7;font-size:12px;padding:3px}
+#combat-mode{color:#8fead7}
+#combat-mode:before{content:"◆ ";font-size:10px}
+#roll{color:#f5d8a0;font-weight:500}
+.sidebar,.action-deck{background:linear-gradient(155deg,#16232d,#0c141c 65%);border:1px solid #31414d;border-radius:14px}
+.tab-strip{background:#0b1319;border-color:#35434a}
+.tab-btn{font-size:14px;color:#abb9c2;padding:14px 0}
+.tab-btn.is-active{background:linear-gradient(transparent,#d6ac531f);color:#ffe1a6}
+.panel-body{padding:14px;gap:12px}
+.objective{display:grid;gap:7px}
+.objective small,.section-label{color:#eac58b;letter-spacing:.14em;font-size:10px}
+.objective strong{font:19px Georgia,serif}
+#progress{display:flex;gap:5px;margin:3px 0 5px}
+#progress i{height:4px;background:#344757;flex:1;border-radius:6px}
+#progress .now{background:#e8c587;box-shadow:0 0 10px #ffc66b66}
+#progress .done{background:#65ccb8}
+.btn,.skill-cast-btn,.zone-card{border-radius:9px;background:#1a2834;border:1px solid #394953;color:#e5e9ea;transition:border-color .15s,background-color .15s}
+.btn{min-height:36px}
+.btn-boss{background:linear-gradient(120deg,#855631,#513a24);border-color:#b68b4d;color:#fff0c9}
+.btn-danger{color:#ffab9c}
+.zone-card{padding:11px 13px;background:linear-gradient(100deg,#16222d,#101922)}
+.zone-card.is-current{background:linear-gradient(105deg,#1d413f,#12242c);border-color:#528c86}
+.zone-card.is-locked{opacity:.75}
+.zone-title{font:16px Georgia,serif;color:#ffe4b2}
+.zone-meta,.zone-desc,.inline-check{color:#bcc9cf}
+.zone-desc{line-height:1.45}
+.zone-card.is-locked .zone-desc{display:none}
+.log-list{max-height:87px;background:#080f16;border-color:#283c49}
+input{accent-color:#5db9a4}
+button:focus-visible{outline:2px solid #92eddd}
+.xp-track{height:18px;border-color:#39535b;background:#0d151e}
+.xp-fill{background:linear-gradient(90deg,#155449,#217e78)}
+.skill-gem-card{flex:1;min-width:105px}
+.skill-slots{gap:6px}
+.skill-cast-btn{padding:4px;gap:4px}
+.skill-gem-card:nth-child(1) .skill-name:before{content:'Q · '}
+.skill-gem-card:nth-child(2) .skill-name:before{content:'W · '}
+.skill-gem-card:nth-child(3) .skill-name:before{content:'E · '}
+.skill-name{white-space:normal;line-height:1.05}
+[hidden]{display:none!important}
+@media(max-width:1080px){.main-layout{grid-template-columns:minmax(0,1fr)}.app-shell{max-width:900px}}
+@media(max-width:720px){
+.app-shell{padding:8px;gap:8px}
+.topbar{justify-content:center;gap:4px;padding:0 0 6px}
+.brand-group h1{font-size:21px}
+.brand-group svg{height:28px}
+.topbar-telemetry{justify-content:center;gap:3px}
+.pill{padding:3px 6px;font-size:11px}
+#hud-zone-badge{font-size:14px}
+.action-deck{padding:7px}
+.action-bar-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.center-rack{display:contents}
+.orb-box:last-child{grid-area:1/3}
+.flask-group{grid-area:1/2}
+.skill-slots{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.skill-gem-card{min-width:0}
+.skill-cast-btn{height:65px;flex-direction:column;align-items:center;justify-content:center}
+.skill-name,.skill-tag{font-size:10px;text-align:center}
+.skill-px-icon{width:24px;height:24px}
+.guide span:nth-child(2){order:3;width:100%}
+.panel-body{padding:9px}
+.stage-column{gap:6px}
+}
+.travel{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#world-bar{flex:1;display:grid;gap:4px;min-width:210px}
+#world-title{color:#ffe1a6;font:19px Georgia,serif}
+#world-goal,.walk-help{color:#b7ced3;font-size:13px}
+.exploring .guide,.exploring .action-bar-row,.exploring .objective,.exploring #btn-summon-boss,.exploring #btn-waystone,.exploring #hud-wave-badge,.exploring #hud-dps,.exploring #hud-zone-badge,body:not(.exploring) .walk-help,body:not(.exploring) #explore-action{display:none}
+#mode{margin-left:auto}
+@media(max-width:650px){#world-bar{flex-basis:100%}.walk-help{font-size:12px}}

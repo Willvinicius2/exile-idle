@@ -1,10 +1,17 @@
 # Exile Idle
 
-Idle ARPG **top-down em pixel art 2.5D** inspirado em *Path of Exile 2*, construído em JavaScript puro (ES Modules) + HTML5 Canvas, sem dependências externas em runtime.
+ARPG de navegador em JavaScript e Canvas. Explore o Vale dos Exilados ou alterne para as ondas automáticas do Ato I. O combate da arena fica suspenso durante a exploração.
+
+## Primeiros passos
+
+- Clique em uma trilha ou no minimapa para seguir a rota. WASD e setas escolhem a próxima bifurcação. O personagem segue as trilhas desenhadas no mapa.
+- Procure os brilhos perto de esconderijos e investigue a capela. Ao chegar a uma passagem, use **F** ou **Atravessar**. As descobertas, o último ponto alcançado e as recompensas ficam salvos no navegador.
+- As patrulhas nas trilhas rendem ouro automaticamente. Use **M** para trocar de modo. As três zonas de combate compartilham uma arena ilustrada com clima próprio.
+- Na arena, clique no inimigo para priorizá-lo, no chão para esquivar e no saque para recolher. Q, W e E ativam as habilidades.
+- Para gerar uma cópia em arquivo único, execute `node build.mjs` e abra `Exile-Idle.html`. Não há dependências de runtime. O navegador pode separar os saves de arquivos locais e de sites.
 
 ## Funcionalidades
 
-- **Combate Top-Down em Pixel Art 2.5D:** arena `360×216` (`image-rendering: pixelated`) com paredes góticas, portão gradeado, piso de lajes irregulares, props em Y-sorting, braseiros com luz dinâmica, clima por zona (chuva, esporos e cinzas), marcas persistentes no chão e esquiva automática (*dodge roll*).
 - **3 Zonas e Chefes do Ato I:** *Clareira Sombria*, *Bosque Retorcido* e *Cripta do Vale Rubro*, cada uma com monstros Mágicos/Raros (afixos e auras), chefe com ataques telegrafados e modificador **Pedra de Caminho: Corrompida** (`+35% XP / +60% Raridade`).
 - **Gemas de Habilidade e Suporte:** 3 habilidades ativas (*Fender*, *Centelha*, *Impacto Rolante*) com **6 Gemas de Suporte encaixáveis** (*Múltiplos Projéteis*, *Dano de Fogo Adicional*, *Ataque Veloz*, *Roubo de Vida*, *Crítico Aprimorado* e *Área Amplificada*) e *Frasco de Vida* (manual na tecla `1` ou automático).
 - **Equipamentos, Loot no Chão e Crafting com Orbs:** 4 slots (*Arma*, *Armadura*, *Anel*, *Amuleto*), drops físicos com pilares de luz e etiquetas clicáveis, filtro de auto-desmontar e forja usando **Orb da Transmutação**, **Orb Régia** e **Orb do Caos**.

@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Exile Idle — ARPG Idle Top-Down em Pixel Art</title>
+  <title>Exile Idle — ARPG Idle Top-Down </title>
   <meta
     name="description"
-    content="Exile Idle: ARPG idle top-down em pixel art inspirado em Path of Exile 2 com gemas de suporte, crafting com Orbs, árvore de passivas interativa e chefes telegrafados."
+    content="Exile Idle: ARPG idle top-down de fantasia sombria inspirado em Path of Exile 2 com gemas de suporte, crafting com Orbs, árvore de passivas interativa e chefes telegrafados."
   />
   <link rel="icon" href="data:," />
   <link rel="stylesheet" href="./styles.css" />
@@ -15,8 +15,8 @@
   <main class="app-shell">
     <header class="topbar">
       <div class="brand-group">
-        <h1>Exile Idle</h1>
-        <span class="brand-sub">ARPG Idle Top-Down · Pixel Art</span>
+        <svg width="34" height="40" viewBox="0 0 34 40" fill="none" stroke="#edc583" aria-hidden="true"><path d="M17 1 31 19 17 39 3 19Z M1 10 17 27 33 10 M1 18 17 34 33 18"/><path fill="#ffd79a" d="M17 6 20 18 17 23 14 18Z"/></svg><h1>Exile Idle</h1>
+        <span class="brand-sub">Crônicas do exílio</span>
       </div>
       <div class="topbar-telemetry">
         <span class="pill" id="hud-zone-badge">Ato I · Clareira Sombria</span>
@@ -29,16 +29,19 @@
 
     <div class="main-layout">
       <section class="stage-column" aria-label="Arena e Barra de Ações">
+        <div class="travel"><div id="world-bar"><strong id="world-title"></strong><span id="world-goal"></span></div><button type="button" id="explore-action" class="btn">Investigar</button><button type="button" class="btn btn-boss" id="mode">Combate idle</button></div>
         <div class="arena-frame">
           <canvas
             id="arena-canvas"
             width="360"
             height="216"
-            title="Clique nos itens no chão para coletar imediatamente"
-            aria-label="Arena top-down 2.5D de combate automático em pixel art"
+            title="Toque no chão para esquivar, no inimigo para focar ou no saque para coletar."
+            aria-label="Arena top-down 2.5D de combate automático de fantasia sombria"
           ></canvas>
         </div>
 
+        <div class="walk-help">Toque na trilha ou no minimapa para caminhar · WASD ou setas para seguir uma bifurcação · F para interagir · M para alternar modo</div>
+        <div class="guide"><span id="combat-mode"></span><span>Toque no inimigo para focar · No chão para esquivar · No item para coletar</span><strong id="roll"></strong></div>
         <section class="action-deck" aria-label="Orbes, Frasco e Gemas de Habilidade">
           <div class="action-bar-row">
             <div class="orb-box">
@@ -95,6 +98,7 @@
         </div>
 
         <div class="panel-body" data-tab-panel="zones">
+          <div class="objective"><small>OBJETIVO ATUAL</small><strong id="goal"></strong><div id="progress"></div></div>
           <div class="controls-grid">
             <button type="button" id="btn-pause" class="btn">Pausar</button>
             <button type="button" id="btn-speed" class="btn">Velocidade: 1×</button>

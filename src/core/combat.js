@@ -1,3 +1,4 @@
+import { newJourney } from './travel.js';
 import { ARENA, ZONES, WAYSTONE_CORRUPTED } from '../data/zones.js';
 import { ENEMIES, ELITE_MODS } from '../data/enemies.js';
 import { SKILLS, SUPPORT_GEMS, LIFE_FLASK } from '../data/skills.js';
@@ -278,6 +279,7 @@ export function createGameState(rng = Math.random) {
   const allocatedPassives = ['origin'];
 
   const state = {
+    journey:newJourney(),
     version: 2,
     hero,
     equipment,
@@ -669,6 +671,7 @@ function findNearestEnemy(state) {
     const e = state.enemies[i];
     if (e.hp <= 0) continue;
     const d = dist(state.hero.x, state.hero.y, e.x, e.y);
+    if (state.focusId === e.id) return { enemy: e, distance: d };
     if (d < bestDist) {
       bestDist = d;
       best = e;
@@ -1565,6 +1568,7 @@ export function stepSimulation(state, dt, rng = Math.random) {
 export function serializeState(state) {
   return JSON.stringify({
     version: 2,
+    journey:{region:state.journey.region,node:state.journey.node,found:state.journey.found},
     hero: {
       level: state.hero.level,
       xp: state.hero.xp,
@@ -1604,6 +1608,7 @@ export function deserializeState(raw, rng = Math.random) {
     if (!data || data.version !== 2 || !data.hero || !data.hero.attrs) return null;
 
     const state = createGameState(rng);
+    state.journey=newJourney(data.journey);
     state.hero.level = Math.max(1, Math.floor(data.hero.level || 1));
     state.hero.xp = Math.max(0, Math.floor(data.hero.xp || 0));
     state.hero.gold = Math.max(0, Math.floor(data.hero.gold || 0));
@@ -1688,4 +1693,23 @@ export function deserializeState(raw, rng = Math.random) {
   } catch {
     return null;
   }
+}
+/** A floor tap uses the same roll and cooldown as automatic boss evasion. */
+export function commandAt(state, x, y) {
+  if (state.paused || state.respawnTimer > 0) return;
+  const target = state.enemies.filter(e => e.hp > 0 && e.spawnTimer <= 0)
+    .map(e => ({e, d: Math.hypot(e.x-x, e.y-(e.isBoss ? 17 : 10)-y)}))
+    .filter(({e,d}) => d <= (e.isBoss ? 22 : 14))
+    .sort((a,b) => a.d-b.d)[0]?.e;
+  if (target) {
+    state.focusId = state.focusId === target.id ? null : target.id;
+    return;
+  }
+  const dx=x-state.hero.x, dy=y-state.hero.y, length=Math.hypot(dx,dy);
+  if (state.dodgeCooldown > 0 || state.dodgeTimer > 0 || length < 4) return;
+  state.dodgeDirX=dx/length;
+  state.dodgeDirY=dy/length;
+  state.hero.facing=dx<0 ? -1 : 1;
+  state.dodgeTimer=0.28;
+  state.dodgeCooldown=4.5*getHeroStats(state).dodgeCdMult;
 }
