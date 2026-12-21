@@ -1262,3 +1262,9 @@ button:focus-visible{outline:2px solid #92eddd}
 .exploring .guide,.exploring .action-bar-row,.exploring .objective,.exploring #btn-summon-boss,.exploring #btn-waystone,.exploring #hud-wave-badge,.exploring #hud-dps,.exploring #hud-zone-badge,body:not(.exploring) .walk-help,body:not(.exploring) #explore-action{display:none}
 #mode{margin-left:auto}
 @media(max-width:650px){#world-bar{flex-basis:100%}.walk-help{font-size:12px}}
+#trail-skills{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#trail-skills button{min-height:43px;box-shadow:inset 0 -2px var(--glint);font-weight:600;padding:4px}
+#trail-skills button[data-skill=cleave]{--glint:#65efdb}
+#trail-skills button[data-skill=spark]{--glint:#70acff}
+#trail-skills button[data-skill=rolling_slam]{--glint:#ff9549}
+body:not(.exploring) #trail-skills{display:none}

@@ -557,6 +557,8 @@ export function selectZone(state, zoneIndex, rng = Math.random) {
   if (!state.unlockedZones.includes(zoneIndex)) return false;
   if (state.zoneIndex === zoneIndex && state.enemies.length > 0) return false;
 
+  state.pendingSlam=null;
+  state.hero.z=state.hero.vz=state.hero.attackSwingTimer=0;
   state.zoneIndex = zoneIndex;
   state.wave = 1;
   state.isBossWave = false;
@@ -903,6 +905,9 @@ function executeSkill(state, skill, target, stats, rng = Math.random) {
   const angle = Math.atan2(target.y - state.hero.y, target.x - state.hero.x);
   state.hero.facing = target.x >= state.hero.x ? 1 : -1;
 
+  state.hero.action=skill.id;
+  state.hero.duration=skill.id==='rolling_slam' ? .45 : skill.id==='spark' ? .35 : .32;
+  state.hero.attackSwingTimer=state.hero.duration;
   if (effective.manaCost > 0) {
     state.hero.mana = Math.max(0, state.hero.mana - effective.manaCost);
   }
@@ -911,7 +916,7 @@ function executeSkill(state, skill, target, stats, rng = Math.random) {
   }
 
   if (skill.id === 'cleave') {
-    state.hero.attackSwingTimer = 0.24;
+
     state.hero.attackSwingAngle = angle;
     state.vfx.push({
       type: 'cleave',
@@ -943,6 +948,7 @@ function executeSkill(state, skill, target, stats, rng = Math.random) {
   }
 
   if (skill.id === 'spark') {
+    state.vfx.push({type:'spark',x:state.hero.x,y:state.hero.y,endX:target.x,endY:target.y,life:.21,maxLife:.21});
     const count = Math.max(1, effective.projectiles);
     const totalSpread = count > 3 ? 1.15 : 0.72;
     for (let i = 0; i < count; i++) {
@@ -975,8 +981,16 @@ function executeSkill(state, skill, target, stats, rng = Math.random) {
     state.hero.x = clamp(state.hero.x + Math.cos(angle) * step, ARENA.minX + 8, ARENA.maxX - 8);
     state.hero.y = clamp(state.hero.y + Math.sin(angle) * step, ARENA.minY + 8, ARENA.maxY - 8);
     state.hero.z = 2;
-    state.hero.vz = 110;
-    state.hero.attackSwingTimer = 0.28;
+    state.hero.vz = 103;
+
+    state.pendingSlam=effective;
+    return true;
+  }
+
+  return false;
+}
+
+function landSlam(state,effective,stats,rng){
     state.shake = 3.5;
 
     addDecal(state, 'slam_crack', state.hero.x, state.hero.y, Math.round(effective.radius * 0.55));
@@ -1012,13 +1026,10 @@ function executeSkill(state, skill, target, stats, rng = Math.random) {
         damageEnemy(state, e, dmg, stats, rng);
       }
     }
-    return true;
-  }
-
-  return false;
 }
 
 export function castSkillManual(state, skillId, rng = Math.random) {
+  if(state.paused||state.pendingSlam||state.hero.attackSwingTimer>0)return false;
   if (state.respawnTimer > 0) return false;
   const skill = SKILL_MAP[skillId];
   const sState = state.skillStates[skillId];
@@ -1186,6 +1197,10 @@ export function stepSimulation(state, dt, rng = Math.random) {
     if (state.hero.z <= 0) {
       state.hero.z = 0;
       state.hero.vz = 0;
+      if(state.pendingSlam && state.respawnTimer<=0){
+        landSlam(state,state.pendingSlam,getHeroStats(state),rng);
+      }
+      state.pendingSlam=null;
     }
   }
 
@@ -1300,7 +1315,9 @@ export function stepSimulation(state, dt, rng = Math.random) {
       const canCleave =
         state.attackTimer <= 0 && targetDist <= cleave.range + target.radius - 6;
 
-      if (canSlam) {
+      if (state.hero.attackSwingTimer>0) {
+        // Finish the current gesture before another automatic cast.
+      } else if (canSlam) {
         executeSkill(state, SKILL_MAP.rolling_slam, target, stats, rng);
         state.attackTimer = Math.max(state.attackTimer, 0.25);
       } else if (canSpark) {
@@ -1327,6 +1344,9 @@ export function stepSimulation(state, dt, rng = Math.random) {
     }
   }
 
+  state.hero.clock=state.elapsed;
+  state.hero.roll=state.dodgeTimer;
+  if(state.hero.moving)state.hero.stride=(state.hero.stride||0)+dt*stats.moveSpeed*.35;
   state.hero.animPhase += dt * (state.hero.moving ? 9 : 2.8);
 
   // Update Telegraphs

@@ -1,6 +1,6 @@
 import { getHeroStats } from '../core/stats.js';
 import { regions } from '../data/regions.js';
-import { walkTo, advance, interact, neighbors, stepPatrols } from '../core/travel.js';
+import { walkTo, advance, interact, neighbors, stepPatrols, trailSkills, trailCast } from '../core/travel.js';
 import { selectZone } from '../core/combat.js';
 import { drawWorld, destination } from '../render/world.js';
 
@@ -8,6 +8,13 @@ export function createExploration(canvas,getState,save){
   const el=id=>document.getElementById(id);
   const mode=el('mode'), action=el('explore-action');
   let active=true;
+  const buttons=Object.entries(trailSkills).map(([id,def])=>{
+    const btn=document.createElement('button');
+    btn.type='button';btn.className='btn';btn.dataset.skill=id;
+    btn.onclick=()=>trailCast(getState(),id,getHeroStats(getState()));
+    el('trail-skills').appendChild(btn);
+    return {btn,id,def};
+  });
   function switchMode(value){
     active=value;
     document.body.classList.toggle('exploring',active);
@@ -42,6 +49,8 @@ export function createExploration(canvas,getState,save){
     key(e){
       if(e.code==='KeyM'){switchMode(!active);return true;}
       if(!active)return false;
+      const skill=buttons.find(b=>e.code==='Key'+b.def.key);
+      if(skill){skill.btn.click();return true;}
       if(e.code==='KeyF'){use();return true;}
       const dir={KeyW:[0,-1],ArrowUp:[0,-1],KeyS:[0,1],ArrowDown:[0,1],KeyA:[-1,0],ArrowLeft:[-1,0],KeyD:[1,0],ArrowRight:[1,0]}[e.code];
       if(!dir)return false;
@@ -68,6 +77,12 @@ export function createExploration(canvas,getState,save){
     draw(){
       const s=getState(),j=s.journey,map=regions[j.region],site=map.sites[j.node];
       drawWorld(canvas,s);
+      for(const {btn,id,def} of buttons){
+        const cd=j.timers?.[id]||0;
+        const label=def.key+' · '+def.name+(cd>0?' '+cd.toFixed(1)+'s':'');
+        if(btn.textContent!==label)btn.textContent=label;
+        btn.disabled=cd>0||s.paused;
+      }
       const goal=j.region==='wood'?
         (j.found.includes('seal')?'Investigue o arco nas rochas a nordeste.':'Explore a capela a noroeste do vale.'):
         (j.found.includes('altar')?'Volte pela sala a sudoeste.':'Busque as runas a noroeste e sudeste. Visite o altar ao norte.');

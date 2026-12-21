@@ -269,3 +269,42 @@ test('Road patrols pay once per defeat and cannot block a trail indefinitely',()
   assert.ok(s.hero.kills>0);
   assert.equal(s.hero.gold,s.hero.kills*8);
 });
+
+import { pose } from '../src/render/knight.js';
+import { trailCast, patrols } from '../src/core/travel.js';
+import { castSkillManual } from '../src/core/combat.js';
+test('Opposite strides exchange foot support and sword sweeps independently',()=>{
+  const a=pose({moving:true,stride:0}), b=pose({moving:true,stride:Math.PI});
+  assert.ok(a.legs[0][2][1]>a.legs[1][2][1]);
+  assert.ok(b.legs[0][2][1]<b.legs[1][2][1]);
+  const swing=attackSwingTimer=>pose({action:'cleave',duration:.32,attackSwingTimer});
+  assert.ok(swing(.12).sword-swing(.32).sword>2);
+});
+test('Trail lightning chains, honors cooldown, and impact only hits on landing',()=>{
+  const s=createGameState(),j=s.journey,stats={baseDamage:14,increasedPhys:0,attackSpeed:1};
+  const guards=patrols(j);
+  for(const g of guards.slice(0,3))Object.assign(g,{x:j.x+5,y:j.y,flash:2});
+  assert.ok(trailCast(s,'spark',stats));
+  assert.equal(j.effects.length,3);
+  assert.ok(guards[0].hp<50);
+  // Hold the patrol in range while both abilities resolve.
+  for(const g of guards.slice(0,3))g.flash=2;
+  j.cooldown=3;
+  for(let i=0;i<30;i++)stepPatrols(s,1/60,stats);
+  assert.equal(trailCast(s,'spark',stats),false);
+  assert.ok(trailCast(s,'rolling_slam',stats));
+  for(let i=0;i<12;i++)stepPatrols(s,1/60,stats);
+  assert.equal(s.hero.kills,0);
+  for(let i=0;i<6;i++)stepPatrols(s,1/60,stats);
+  assert.equal(s.hero.kills,3);
+  assert.equal(s.hero.gold,24);
+});
+test('Arena slam lands once, with no shock wave during takeoff',()=>{
+  const s=createGameState();
+  assert.ok(castSkillManual(s,'rolling_slam'));
+  assert.ok(s.pendingSlam);
+  assert.equal(s.vfx.some(v=>v.type==='slam'),false);
+  for(let i=0;i<28;i++)stepSimulation(s,1/60);
+  assert.equal(s.pendingSlam,null);
+  assert.equal(s.vfx.filter(v=>v.type==='slam').length,1);
+});

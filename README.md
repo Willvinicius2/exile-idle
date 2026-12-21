@@ -4,6 +4,8 @@ ARPG de navegador em JavaScript e Canvas. Explore o Vale dos Exilados ou alterne
 
 ## Primeiros passos
 
+O cavaleiro usa articulações calculadas a cada quadro, com pernas, braços, elmo, capa e espada desenhados em Canvas. Nas trilhas, use **Q** (Fender), **E** (Centelha contra até três alvos) e **R** (Impacto em área ao aterrissar). Existem botões equivalentes para toque. As habilidades das trilhas usam recargas próprias. Na arena, a tecla **W** volta a ser Centelha e **E** ativa Impacto Rolante.
+
 - Clique em uma trilha ou no minimapa para seguir a rota. WASD e setas escolhem a próxima bifurcação. O personagem segue as trilhas desenhadas no mapa.
 - Procure os brilhos perto de esconderijos e investigue a capela. Ao chegar a uma passagem, use **F** ou **Atravessar**. As descobertas, o último ponto alcançado e as recompensas ficam salvos no navegador.
 - As patrulhas nas trilhas rendem ouro automaticamente. Use **M** para trocar de modo. As três zonas de combate compartilham uma arena ilustrada com clima próprio.

@@ -1,6 +1,6 @@
 {
   "name": "exile-idle",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "ARPG idle com exploração de trilhas, mapas secretos e combate automático",
   "type": "module",
   "private": true,

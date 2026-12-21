@@ -48,7 +48,7 @@ export function advance(j,dt){
   if(!j.route.length)return false;
   const [x,y]=regions[j.region].points[j.route[0]];
   const dx=x-j.x, dy=y-j.y, d=Math.hypot(dx,dy), step=dt*70;
-  j.phase+=dt*9;
+  j.phase+=Math.min(step,d)*.35;
   if(Math.abs(dx)>1)j.facing=Math.sign(dx);
   if(d<=step){
     j.x=x;j.y=y;j.node=j.route.shift();
@@ -100,6 +100,17 @@ export function stepPatrols(s,dt,stats){
   const j=s.journey, map=regions[j.region];
   j.swing=Math.max(0,(j.swing||0)-dt);
   j.cooldown=Math.max(0,(j.cooldown||0)-dt);
+  for(const key in j.timers)j.timers[key]=Math.max(0,j.timers[key]-dt);
+  j.effects=(j.effects||[]).filter(v=>(v.life-=dt)>0);
+  if(j.landing && j.swing<=.26){
+    const {event,damage}=j.landing;
+    j.landing=null;
+    j.effects.push(event);
+    for(const g of patrols(j)){
+      if(g.hp>0&&Math.hypot(j.x-g.x,j.y-g.y)<=event.radius)hit(s,g,damage);
+    }
+  }
+  let engaged=false;
   for(const g of patrols(j)){
     g.cooldown=Math.max(0,g.cooldown-dt);
     if(g.cooldown>0)continue;
@@ -112,16 +123,54 @@ export function stepPatrols(s,dt,stats){
       g.facing=Math.sign((u-x)*Math.cos(j.time*.95+g.a));
     }
     if(Math.hypot(g.x-j.x,g.y-j.y)>22)continue;
+    if(engaged)continue;
+    engaged=true;
     j.facing=g.x>=j.x?1:-1;
-    if(j.cooldown<=0){
-      j.swing=.24;j.cooldown=.52/stats.attackSpeed;
-      g.hp-=Math.max(1,stats.baseDamage*(1+stats.increasedPhys/100));g.flash=.12;
-      if(g.hp<=0){
-        g.cooldown=45;s.hero.gold+=8;s.hero.kills++;
-        hint(j,'Patrulha derrotada · +8 de ouro');
-      }
-    }
+    if(j.cooldown<=0)trailCast(s,'cleave',stats,true);
+  }
+  j.engaged=engaged;
+  return engaged||j.swing>0;
+}
+
+export const trailSkills={
+  cleave:{key:'Q',name:'Fender',radius:36,cd:.65,duration:.36,mult:2.2},
+  spark:{key:'E',name:'Centelha',radius:112,cd:2.3,duration:.42,mult:2.8},
+  rolling_slam:{key:'R',name:'Impacto',radius:52,cd:4,duration:.52,mult:4}
+};
+function hit(s,g,damage){
+  g.hp-=damage;g.flash=.14;
+  if(g.hp<=0){
+    g.cooldown=45;s.hero.gold+=8;s.hero.kills++;
+    hint(s.journey,'Patrulha derrotada · +8 de ouro');
+  }
+}
+export function trailCast(s,id,stats,auto=false){
+  const j=s.journey,def=trailSkills[id];
+  if(!def||s.paused||(j.swing>0&&!j.autoSwing)||(j.timers?.[id]>0&&!auto))return false;
+  const distance=g=>Math.hypot(g.x-j.x,g.y-j.y);
+  const targets=patrols(j).filter(g=>g.hp>0&&!g.cooldown&&distance(g)<=def.radius)
+    .sort((a,b)=>distance(a)-distance(b));
+  const first=targets[0];
+  if(first)j.facing=first.x>=j.x?1:-1;
+  j.autoSwing=auto;
+  j.action=id;j.duration=def.duration;j.swing=def.duration;
+  j.cooldown=auto ? .52/stats.attackSpeed:def.duration;
+  j.timers??={};
+  if(!auto)j.timers[id]=def.cd;
+  const event={x:j.x,y:j.y,radius:def.radius,life:def.duration,maxLife:def.duration,
+    type:id==='rolling_slam'?'slam':id,angle:first?Math.atan2(first.y-j.y,first.x-j.x):j.facing<0?Math.PI:0};
+  j.effects??=[];
+  if(id==='rolling_slam'){
+    j.landing={event,damage:Math.max(1,stats.baseDamage*(1+stats.increasedPhys/100)*def.mult)};
     return true;
   }
-  return false;
+  if(id==='spark'){
+    for(const g of targets.length?targets.slice(0,3):[{x:j.x+90*j.facing,y:j.y}]){
+      j.effects.push({...event,endX:g.x,endY:g.y});
+    }
+  }else j.effects.push(event);
+  for(const g of targets.slice(0,id==='spark'?3:6)){
+    hit(s,g,Math.max(1,stats.baseDamage*(1+stats.increasedPhys/100)*(auto?1:def.mult)));
+  }
+  return true;
 }

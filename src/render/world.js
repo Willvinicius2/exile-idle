@@ -1,3 +1,4 @@
+import { effect } from './effects.js';
 import { patrols } from '../core/travel.js';
 import { actor } from './illustrations.js';
 import { regions } from '../data/regions.js';
@@ -55,7 +56,11 @@ export function drawWorld(canvas,s){
     actor(c,{...g,hitFlash:g.flash,animPhase:j.time*5},g.type);
     if(g.hp<50){c.fillStyle="#210a0b";c.fillRect(g.x-7,g.y-30,14,1.8);c.fillStyle="#fc7866";c.fillRect(g.x-7,g.y-30,14*g.hp/50,1.8);}
   }
-  actor(c,{attackSwingTimer:j.swing,x:j.x,y:j.y,facing:j.facing,animPhase:j.phase+j.time*.7},'hero');
+  const leap=j.action==='rolling_slam'&&j.swing>.26?9*Math.sin(Math.PI*(j.swing-.26)/.26):0;
+  actor(c,{attackSwingTimer:j.swing,action:j.action,duration:j.duration,z:leap,
+    x:j.x,y:j.y,facing:j.facing,stride:j.phase,clock:j.time,
+    moving:j.route.length>0&&!j.engaged&&!j.swing},'hero');
+  for(const v of j.effects||[])effect(c,v);
   c.restore();
   c.fillStyle='#060e19de';c.fillRect(277,3,80,54);
   if(art.naturalWidth)c.drawImage(art,278,4,78,52);

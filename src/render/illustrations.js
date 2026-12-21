@@ -1,3 +1,4 @@
+import { knight } from './knight.js';
 // Keep combat coordinates in logical units. Each atlas cell contains a full body.
 const units = new Image();
 const courtyard = new Image();
@@ -12,6 +13,7 @@ export function backdrop(ctx,zone) {
   return true;
 }
 export function actor(ctx,u,type,focus=false,ghost=false) {
+  if(type==="hero")return knight(ctx,u,ghost);
   const i=types.indexOf(type);
   if (!units.naturalWidth || i<0) return false;
   const hero=i===0, size=[35,24,26,28,32,44,47,46][i];

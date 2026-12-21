@@ -1,3 +1,4 @@
+import { effect } from './effects.js';
 import { actor, backdrop } from './illustrations.js';
 import { ARENA, ZONES } from '../data/zones.js';
 import { createSpriteAtlas, createPropAtlas, createIconAtlas, bakeZoneFloor } from './sprites.js';
@@ -268,26 +269,8 @@ export function createRenderer(canvas) {
       const alpha = Math.max(0, v.life / v.maxLife);
       ctx.save();
       ctx.globalAlpha = alpha;
-      if (v.type === 'cleave') {
-        ctx.strokeStyle = v.hasFire ? '#f97316' : '#f8fafc';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.arc(v.x, v.y - 4, v.radius * 0.78, v.angle - 1.05, v.angle + 1.05);
-        ctx.stroke();
-        ctx.strokeStyle = v.hasFire ? '#fef08a' : '#fbbf24';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(v.x, v.y - 4, v.radius * 0.66, v.angle - 0.9, v.angle + 0.9);
-        ctx.stroke();
-      } else if (v.type === 'slam') {
-        const r = v.radius * (1 - alpha * 0.5);
-        ctx.strokeStyle = v.hasFire ? '#f97316' : '#ef4444';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(v.x, v.y, r, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.fillStyle = v.hasFire ? 'rgba(249, 115, 22, 0.2)' : 'rgba(239, 68, 68, 0.16)';
-        ctx.fill();
+      if (['cleave','slam','spark'].includes(v.type)) {
+        effect(ctx,v);
       } else if (v.type === 'boss_aoe') {
         ctx.strokeStyle = v.color || '#dc2626';
         ctx.lineWidth = 2.5;
